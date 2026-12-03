@@ -1,0 +1,33 @@
+populi for Debian
+=================
+
+The package installs populi, the member service of a scribe site, its
+manual pages, the examples, a sample configuration and a systemd unit.
+It does not set up a site, enable the service or touch a web server;
+populi(7) has the steps.  On Debian:
+
+1. The add-on, in the site's content repository:
+
+     runuser -u _scribe -- populi init /var/lib/scribe/content
+
+   then set the levels in addons/populi/membership.yaml, and commit.
+
+2. Edit /etc/populi/populi.yaml (root:_scribe 0640).  It listens on
+   127.0.0.1:9095 and keeps its database in /var/lib/scribe/db/members.db.
+   Put the key the members' signet printed for it (signet client-add)
+   in /etc/populi/signet.key, root:_scribe 0640; leave out admin for no
+   administration panel, or give it the editors' signet's key in
+   /etc/populi/admin.key.
+
+     runuser -u _scribe -- populi check
+
+3. The web server, from /usr/share/doc/populi/examples/web-servers:
+   Caddyfile-levels or nginx-levels.conf; the hooks, from
+   /usr/share/doc/populi/examples/hooks, behind scribe's run-parts.
+
+4. Enable and start it:
+
+     systemctl enable --now populi
+
+   The unit may write only /var/lib/scribe; a database elsewhere needs
+   a drop-in (systemctl edit populi).

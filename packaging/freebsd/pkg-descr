@@ -1,0 +1,9 @@
+populi is the member service of a scribe site: readers who sign in,
+sign up for a membership level, and read the pages written for their
+level.  It keeps the members in SQLite, answers the web server's
+question of who may open a page for members, mails the members when a
+page is first published, and has an administration panel.
+
+The package installs the program, its manual pages, the examples, a
+sample configuration and an rc script.  It does not set up a site or
+start the service.

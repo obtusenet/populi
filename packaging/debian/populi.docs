@@ -1,0 +1,6 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+README.md
+docs/DESIGN.md
+THIRD-PARTY-NOTICES
+sbom.spdx.json

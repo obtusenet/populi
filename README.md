@@ -46,9 +46,31 @@ make test         # Go tests, the hooks, the shell examples, license headers
 make vet
 make e2e          # with a real scribe: SCRIBE=/path/to/scribe
 make admin-check  # the admin panel in a headless browser (Playwright)
+make sbom         # sbom.spdx.json and THIRD-PARTY-NOTICES, after a dependency changes
+make release VERSION=x.y.z
 ```
 
 The Go dependencies are vendored; the build needs no network.
+
+## Packages
+
+There are packages for OpenBSD (7.9 and 8.0), FreeBSD 15 and Debian 13
+(amd64), built from the release's tarball (`make distfile`) with the
+tests run as part of the build:
+
+| System | Build | Configuration | Service |
+|---|---|---|---|
+| OpenBSD | `make pkg-openbsd OBSDBOX=…` | `/etc/populi/populi.yaml` | `rcctl enable populi` |
+| FreeBSD | `make pkg-freebsd FBSDBOX=…` | `/usr/local/etc/populi/populi.yaml` | `sysrc populi_enable=YES` |
+| Debian | `make pkg-debian`, `make debian-check` | `/etc/populi/populi.yaml` | `systemctl enable --now populi` |
+
+Each installs the program, the manual pages, the documents, the
+examples and a sample configuration, and runs populi as scribe's user,
+`_scribe` (uid and gid 620), declared as scribe's packages declare it,
+so either may be installed first.  None sets up a site or starts the
+service.  `packaging/<system>/README.md` says how each is built.
+`make web-servers-check` runs the members' web server examples against
+a real scribe, signet and populi (`SCRIBE_SRC`, `SIGNET_SRC`).
 
 ## Setting up a site
 
@@ -200,7 +222,8 @@ problems.
 ## License
 
 MIT; see `LICENSE`.  Copyright (c) 2026 Obtuse Networking LLC.  Other
-projects' code keeps its own license; see `vendor/`.
+projects' code keeps its own license; see `THIRD-PARTY-NOTICES` and
+`sbom.spdx.json`.
 
 <!-- Copyright (c) 2026 Obtuse Networking LLC
      SPDX-License-Identifier: MIT -->

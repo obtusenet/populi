@@ -1,0 +1,20 @@
+#!/bin/ksh
+#
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# populi, the member service of a scribe site (populi(8)): it reads
+# ${SYSCONFDIR}/populi/populi.yaml and runs as scribe's user.  Its
+# output goes to syslog (daemon.info, /var/log/daemon), tagged populi.
+
+daemon="${TRUEPREFIX}/sbin/populi"
+daemon_flags="serve --config ${SYSCONFDIR}/populi/populi.yaml"
+daemon_user="_scribe"
+daemon_logger="daemon.info"
+
+. /etc/rc.d/rc.subr
+
+rc_bg=YES
+rc_reload=NO
+
+rc_cmd $1

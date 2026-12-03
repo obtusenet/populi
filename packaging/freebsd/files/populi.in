@@ -1,0 +1,45 @@
+#!/bin/sh
+#
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# PROVIDE: populi
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# populi, the member service of a scribe site
+# (populi(8)).  In /etc/rc.conf:
+#
+# populi_enable (bool):	YES to start it.  Default: NO.
+# populi_config (path):	Its configuration.
+#			Default: %%PREFIX%%/etc/populi/populi.yaml
+#
+# It runs as %%SCRIBE_USER%%, scribe's user, under daemon(8), which
+# sends its output to syslog (daemon.info, /var/log/daemon.log).
+
+. /etc/rc.subr
+
+name=populi
+rcvar=populi_enable
+
+load_rc_config $name
+
+: ${populi_enable:=NO}
+: ${populi_config:=%%PREFIX%%/etc/populi/populi.yaml}
+
+rundir=/var/run/populi
+pidfile=${rundir}/populi.pid
+procname=%%PREFIX%%/sbin/populi
+: ${populi_user:=%%SCRIBE_USER%%}
+command=/usr/sbin/daemon
+command_args="-f -S -l daemon -s info -T populi -p ${pidfile} \
+	${procname} serve --config ${populi_config}"
+required_files="${populi_config}"
+start_precmd=populi_precmd
+
+populi_precmd()
+{
+	install -d -o %%SCRIBE_USER%% -g %%SCRIBE_USER%% -m 0755 ${rundir}
+}
+
+run_rc_command "$1"

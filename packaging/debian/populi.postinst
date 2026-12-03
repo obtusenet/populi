@@ -1,0 +1,32 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# populi runs as scribe's user, which reads the content repository and
+# the built site: made here as scribe's package makes it, when scribe is
+# not installed.  The configuration is readable by it and not by others.
+set -e
+
+if [ "$1" = configure ]; then
+	if ! getent group _scribe >/dev/null; then
+		addgroup --system --gid 620 _scribe 2>/dev/null || addgroup --system _scribe
+	fi
+	if ! getent passwd _scribe >/dev/null; then
+		adduser --system --uid 620 --ingroup _scribe --home /var/lib/scribe \
+			--no-create-home --gecos "scribe" --shell /usr/sbin/nologin _scribe 2>/dev/null ||
+		adduser --system --ingroup _scribe --home /var/lib/scribe \
+			--no-create-home --gecos "scribe" --shell /usr/sbin/nologin _scribe
+	fi
+	if [ ! -d /var/lib/scribe ]; then
+		install -d -o _scribe -g _scribe -m 0755 /var/lib/scribe
+	fi
+	f=/etc/populi/populi.yaml
+	if [ -f "$f" ] && ! dpkg-statoverride --list "$f" >/dev/null; then
+		chown root:_scribe "$f"
+		chmod 0640 "$f"
+	fi
+fi
+
+#DEBHELPER#
+
+exit 0

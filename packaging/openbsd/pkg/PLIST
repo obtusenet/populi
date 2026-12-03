@@ -1,0 +1,43 @@
+@newgroup _scribe:620
+@newuser _scribe:620:_scribe::scribe Account:${LOCALSTATEDIR}/www/scribe:/sbin/nologin
+@rcscript ${RCDIR}/populi
+@man man/man7/populi.7
+@man man/man8/populi.8
+@bin sbin/populi
+share/doc/populi/
+share/doc/populi/DESIGN.md
+share/doc/populi/LICENSE
+share/doc/populi/README.md
+share/doc/populi/THIRD-PARTY-NOTICES
+share/doc/populi/sbom.spdx.json
+share/examples/populi/
+share/examples/populi/README
+share/examples/populi/apps/
+share/examples/populi/apps/members.svg
+share/examples/populi/apps/members.yaml
+share/examples/populi/hooks/
+share/examples/populi/hooks/populi-levels
+share/examples/populi/hooks/populi-mail
+share/examples/populi/mail/
+share/examples/populi/mail/README
+share/examples/populi/mail/mail-check
+share/examples/populi/mail/smtpd-bounces.conf
+share/examples/populi/pages/
+share/examples/populi/pages/license.md
+share/examples/populi/populi.yaml
+@owner root
+@group _scribe
+@mode 0750
+@sample ${SYSCONFDIR}/populi/
+@mode 0640
+@sample ${SYSCONFDIR}/populi/populi.yaml
+@owner
+@group
+@mode
+share/examples/populi/signet/
+share/examples/populi/signet/signet-members.yaml
+share/examples/populi/signet/signet-theme.sh
+share/examples/populi/web-servers/
+share/examples/populi/web-servers/Caddyfile-levels
+share/examples/populi/web-servers/httpd-levels.conf
+share/examples/populi/web-servers/nginx-levels.conf

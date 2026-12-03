@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# The scripts are POSIX sh; the "function" lintian sees is in the awk
+# programs they run.
+populi: bash-term-in-posix-shell * [usr/share/doc/populi/examples/*]
+# Go calls no fortifiable libc functions of its own.
+populi: hardening-no-fortify-functions [usr/bin/populi]

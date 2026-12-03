@@ -1,0 +1,56 @@
++-------------------------------------------------------------------------------
+| Running ${PKGSTEM} on OpenBSD
++-------------------------------------------------------------------------------
+
+The package installs populi, the member service of a scribe site, its
+rc script and a sample configuration.  It does not set up a site,
+enable the service or touch a web server.  populi(7) has the steps in
+order; on OpenBSD:
+
+1. The add-on, in the site's content repository, as scribe's user:
+
+	# su -s /bin/sh _scribe -c \
+	    "${TRUEPREFIX}/sbin/populi init ${LOCALSTATEDIR}/www/scribe/content"
+
+   Set the levels in addons/populi/membership.yaml, and commit.
+
+2. The members' signet, from
+   ${TRUEPREFIX}/share/examples/populi/signet/signet-members.yaml:
+   under /account, with its own cookie, and a second configuration of
+   it over FastCGI for httpd.  Register populi with it, and keep the
+   key where the configuration names it:
+
+	# signet client-add --config /etc/signet-members/config.yaml populi
+	  (the key it prints, into ${SYSCONFDIR}/populi/signet.key)
+	# chown root:_scribe ${SYSCONFDIR}/populi/signet.key
+	# chmod 0640 ${SYSCONFDIR}/populi/signet.key
+
+3. Edit ${SYSCONFDIR}/populi/populi.yaml.  It listens on
+   ${LOCALSTATEDIR}/www/run/scribe/members.sock for httpd, keeps its
+   database in ${LOCALSTATEDIR}/www/scribe/db/members.db, and needs
+   mail.from to send mail; leave out admin for no administration panel.
+
+	# install -d -o _scribe -g www -m 2770 ${LOCALSTATEDIR}/www/run/scribe
+	# su -s /bin/sh _scribe -c "${TRUEPREFIX}/sbin/populi check"
+
+4. httpd, from
+   ${TRUEPREFIX}/share/examples/populi/web-servers/httpd-levels.conf.
+
+5. The hooks, from ${TRUEPREFIX}/share/examples/populi/hooks, into the
+   site's hooks/pre-publish.d and hooks/post-publish.d behind scribe's
+   run-parts.
+
+6. Enable and start it:
+
+	# rcctl enable populi
+	# rcctl start populi
+
+From scribe-members
+===================
+
+Before scribe 0.31.0 the member service was scribe-members, in scribe's
+package.  Move ${SYSCONFDIR}/scribe/members.yaml to
+${SYSCONFDIR}/populi/populi.yaml and its key files beside it, change
+the paths in it, and the site's membership into the add-on (populi(7),
+MOVING A SITE); then rcctl disable scribe_members, enable populi.  The
+database stays where it is.

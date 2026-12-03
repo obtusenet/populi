@@ -1,0 +1,16 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# purge removes the configuration (dpkg does that).  The user is
+# scribe's, and the database in /var/lib/scribe is the administrator's
+# data: both stay.
+set -e
+
+if [ "$1" = purge ]; then
+	rmdir /etc/populi 2>/dev/null || true
+fi
+
+#DEBHELPER#
+
+exit 0

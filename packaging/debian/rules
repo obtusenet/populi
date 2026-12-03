@@ -1,0 +1,64 @@
+#!/usr/bin/make -f
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# populi builds from the vendored Go modules, SQLite's C sources among
+# them, with no network: GOFLAGS=-mod=vendor, GOPROXY=off, and Debian's
+# Go 1.26 from trixie-backports (GOTOOLCHAIN=local).  SQLite needs cgo,
+# and the C compiler build-essential brings.  The tests run before the
+# build.  The binary is linked with Debian's linker flags (relro, now).
+
+export DH_GOLANG_INSTALL_ALL := 0
+export GOFLAGS := -mod=vendor -trimpath
+export GOPROXY := off
+export GOTOOLCHAIN := local
+export CGO_ENABLED := 1
+export PATH := /usr/lib/go-1.26/bin:$(PATH)
+export GOCACHE := $(CURDIR)/debian/.gocache
+export GOPATH := $(CURDIR)/debian/.gopath
+export DEB_BUILD_MAINT_OPTIONS := hardening=+all
+
+VERSION := $(shell sed -n 's/^var Version = "\(.*\)"$$/\1/p' internal/version/version.go)
+LDFLAGS := -X github.com/obtusenet/populi/internal/version.Version=$(VERSION)
+D := $(CURDIR)/debian/populi
+EX := $(D)/usr/share/doc/populi/examples
+
+%:
+	dh $@
+
+# The source has a Makefile for development; it is not used here.
+override_dh_auto_clean:
+	rm -rf debian/.gocache debian/.gopath debian/build
+
+override_dh_auto_test:
+	go test ./...
+
+override_dh_auto_build:
+	go build -buildmode=pie -o debian/build/populi \
+		-ldflags "$(LDFLAGS) -linkmode=external -extldflags '$(shell dpkg-buildflags --get LDFLAGS)'" \
+		./cmd/populi
+	sh scripts/sample-config.sh 127.0.0.1:9095 /var/lib/scribe/content \
+		/var/lib/scribe/db/members.db /etc/populi > debian/build/populi.yaml
+
+override_dh_auto_install:
+	install -D -m 0755 debian/build/populi $(D)/usr/bin/populi
+	install -D -m 0644 debian/build/populi.yaml $(D)/etc/populi/populi.yaml
+	install -d $(EX)
+	cd examples && find . -type d -exec install -d $(EX)/{} \; && \
+		find . -type f -exec install -m 0644 {} $(EX)/{} \;
+	install -m 0644 debian/build/populi.yaml $(EX)/populi.yaml
+	cd examples && install -m 0755 hooks/populi-levels hooks/populi-mail $(EX)/hooks/ && \
+		install -m 0755 mail/mail-check $(EX)/mail/ && \
+		install -m 0755 signet/signet-theme.sh $(EX)/signet/
+
+# Installed, not enabled and not started: the site, the add-on and the
+# web server come first.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start --name=populi
+
+# The examples' scripts keep their execute bit, so a copy is a hook.
+override_dh_fixperms:
+	dh_fixperms -X/usr/share/doc/populi/examples
+
+# Go writes compressed DWARF, which dwz cannot read.
+override_dh_dwz:

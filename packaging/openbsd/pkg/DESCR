@@ -1,0 +1,9 @@
+The member service of a scribe site: readers who sign in, sign up for
+a membership level, and read the pages written for their level.
+
+populi keeps the members in SQLite, answers the web server's question
+of whether a session may open a page for members, serves the pages'
+script and the editor's levels, mails the members when a page is first
+published, records bounces, and has an administration panel.  Signet
+authenticates.  It is scribe's members' add-on: populi init writes the
+add-on's directory into a site's content repository.

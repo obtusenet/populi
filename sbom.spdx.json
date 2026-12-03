@@ -1,0 +1,78 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "populi-0.1.0",
+  "documentNamespace": "https://github.com/obtusenet/populi/spdx/populi-0.1.0",
+  "creationInfo": {
+    "created": "2026-12-03T18:14:49Z",
+    "creators": [
+      "Organization: Obtuse Networking LLC",
+      "Tool: scripts/sbom.mjs"
+    ]
+  },
+  "packages": [
+    {
+      "name": "populi",
+      "SPDXID": "SPDXRef-populi",
+      "versionInfo": "0.1.0",
+      "supplier": "Organization: Obtuse Networking LLC",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2026 Obtuse Networking LLC"
+    },
+    {
+      "name": "github.com/mattn/go-sqlite3",
+      "SPDXID": "SPDXRef-golang-github.com-mattn-go-sqlite3-v1.14.52",
+      "versionInfo": "v1.14.52",
+      "downloadLocation": "https://github.com/mattn/go-sqlite3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2014 Yasuhiro Matsumoto",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/github.com/mattn/go-sqlite3@v1.14.52"
+        }
+      ]
+    },
+    {
+      "name": "gopkg.in/yaml.v3",
+      "SPDXID": "SPDXRef-golang-gopkg.in-yaml.v3-v3.0.1",
+      "versionInfo": "v3.0.1",
+      "downloadLocation": "https://gopkg.in/yaml.v3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT AND Apache-2.0",
+      "copyrightText": "Copyright (c) 2006-2010 Kirill Simonov\nCopyright (c) 2006-2011 Kirill Simonov\nCopyright (c) 2011-2019 Canonical Ltd\nCopyright 2011-2016 Canonical Ltd.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:golang/gopkg.in/yaml.v3@v3.0.1"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-populi"
+    },
+    {
+      "spdxElementId": "SPDXRef-populi",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-golang-github.com-mattn-go-sqlite3-v1.14.52"
+    },
+    {
+      "spdxElementId": "SPDXRef-populi",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-golang-gopkg.in-yaml.v3-v3.0.1"
+    }
+  ]
+}

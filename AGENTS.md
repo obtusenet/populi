@@ -32,9 +32,11 @@ internal/
   signet/              the session check against signet
   serve/               the HTTP and FastCGI listeners
   version/             the version, set at link time by the packages
+  sbom/                the check that the bill of materials is current
 examples/              populi.yaml, the hooks, web servers, signet, mail, apps
 man/                   manual pages (mdoc)
-scripts/               test scripts
+packaging/             OpenBSD and FreeBSD ports, Debian
+scripts/               test, release and package scripts
 vendor/                Go dependencies; populi builds with no network
 ```
 
@@ -47,6 +49,11 @@ make vet
 make e2e           # with a real scribe (SCRIBE=...); skipped without one
 make admin-check   # the admin panel in a headless browser (Playwright)
 ```
+
+The package targets (`make pkg-openbsd`, `pkg-freebsd`, `pkg-debian`,
+`debian-check`, `web-servers-check`) are described in
+`packaging/<system>/README.md`; the boxes are `OBSDBOX` and `FBSDBOX`,
+on the make line or in an untracked `local.mk`.
 
 ## Rules
 

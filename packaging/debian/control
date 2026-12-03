@@ -1,0 +1,28 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+Source: populi
+Section: web
+Priority: optional
+Maintainer: Code <code@obtusenet.com>
+Build-Depends: debhelper-compat (= 13), golang-1.26-go, git
+Standards-Version: 4.7.2
+Homepage: https://github.com/obtusenet/populi/
+Vcs-Browser: https://github.com/obtusenet/populi
+Vcs-Git: https://github.com/obtusenet/populi.git
+Rules-Requires-Root: no
+
+Package: populi
+Architecture: amd64
+Depends: adduser, ${shlibs:Depends}, ${misc:Depends}
+Suggests: scribe
+Description: member service for scribe sites
+ populi gives a scribe site members: readers who sign in, sign up for
+ a membership level, and read the pages written for their level.  It
+ keeps them in SQLite, answers the web server's question of who may
+ open a page for members, mails the members when a page is first
+ published, and has an administration panel.
+ .
+ The package installs the program, its manual pages, the examples, a
+ sample configuration and a systemd unit.  It does not set up a site
+ or start the service.

@@ -1,0 +1,4 @@
+@sample(root,_scribe,0640) %%ETCDIR%%/populi.yaml.sample
+sbin/populi
+share/man/man7/populi.7.gz
+share/man/man8/populi.8.gz

@@ -1,0 +1,36 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+[
+{ type: install
+  message: <<EOM
+populi, the member service of a scribe site, is installed.  It does
+not set up a site or start the service; populi(7) has the steps:
+
+1. In the site's content repository, as %%SCRIBE_USER%%:
+
+     su -m %%SCRIBE_USER%% -c "populi init %%PREFIX%%/www/scribe/content"
+
+   then set the levels in addons/populi/membership.yaml, and commit.
+
+2. A signet for the members, and populi registered with it; its key
+   in %%PREFIX%%/etc/populi/signet.key, root:%%SCRIBE_USER%% 0640.
+
+3. Edit %%PREFIX%%/etc/populi/populi.yaml (pkg copies the sample on a
+   first install), then:
+
+     su -m %%SCRIBE_USER%% -c "populi check --config %%PREFIX%%/etc/populi/populi.yaml"
+
+4. The web server, from %%EXAMPLESDIR%%/web-servers, and the hooks,
+   from %%EXAMPLESDIR%%/hooks, behind scribe's run-parts.
+
+5. Enable and start it:
+
+     sysrc populi_enable=YES
+     service populi start
+
+Other projects' code in populi is listed in
+%%DOCSDIR%%/sbom.spdx.json, with the license texts in
+%%DOCSDIR%%/THIRD-PARTY-NOTICES.
+EOM
+}
+]
