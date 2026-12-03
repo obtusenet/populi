@@ -104,6 +104,7 @@ on the site's host.
 .It
 The add-on's hooks
 .Pq Sx HOOKS :
+scribe's
 .Pa run-parts
 as
 .Pa hooks/pre-publish
@@ -634,12 +635,32 @@ Before scribe 0.31.0 membership was
 .Cm access
 and
 .Cm membership
-sections, which are now an error that says so.
-To move a site: run
-.Ql populi init ;
-copy the levels into
+sections, and the member service was
+.Ic scribe-members ,
+part of scribe's package.
+Scribe 0.31.0 refuses those sections, and its package no longer has the
+service.
+A site moves in this order:
+.Bl -enum
+.It
+Stop and disable
+.Ic scribe-members
+.Pq Ql rcctl disable scribe_members ,
+.Ql sysrc scribe_members_enable=NO ,
+.Ql systemctl disable --now scribe-members ;
+copy its database aside.
+Install scribe 0.31.0 and populi.
+.It
+.Dl $ populi migrate -n /var/www/scribe/content
+shows, and the same without
+.Fl n
+does, the move: it writes
+.Pa addons/populi
+as
+.Ql populi init
+does, with the levels in
 .Pa membership.yaml Ns 's
-.Cm levels ,
+.Cm levels
 and
 .Cm service ,
 .Cm signet ,
@@ -647,53 +668,113 @@ and
 .Cm mail
 and
 .Cm addons
-beside them;
+beside them, and
 .Cm dir
+and the pages' slugs in
+.Pa addon.yaml
+.Pq Cm restricted: dir , Cm pages ;
+it takes both sections out of
+.Pa site.yaml ,
+its other lines and comments as they were.
+It refuses a site whose membership is not enabled, commits nothing, and
+lists what is left, below.
+Run it as scribe's user.
+.It
+A theme of the site's own:
+.Bl -tag -width Ds -compact
+.It Pa templates/membership.html
 becomes
-.Pa addon.yaml Ns 's
-.Cm restricted: dir ,
-and the pages' slugs its
-.Cm pages ;
-remove both sections from
-.Pa site.yaml ;
-replace the
-.Pa post-publish-notify
-hook's mail to the members with the add-on's hooks
-.Pq Sx HOOKS ;
-and commit.
-The member service was
-.Ic scribe-members ,
-part of scribe; it is now
-.Xr populi 8 ,
-packaged on its own.
-Its settings move from
-.Pa /etc/scribe/members.yaml
-to
-.Pa /etc/populi/populi.yaml ,
-unchanged; its database stays where it is.
-The hooks read
+.Pa templates/addons/populi.html ,
+writing
+.Ql {{addon \(dqpopuli/box\(dq .}}
+where the theme's box was;
+.It the script tag
+.Pq Pa site-members.js
+becomes
+.Ql {{addon \(dqpopuli/head\(dq .}} ,
+and the theme's copy of the script goes: the service serves it;
+.It Va .Members , Va .Page.Members
+become
+.Va .Restricted , Va .Page.Restricted ;
+.It Ic levels
+on a page becomes
+.Ql {{addon \(dqpopuli/note\(dq .}} ;
+.It Va .Membership.Manage , .Signin No and the other pages
+become
+.Ql {{addonurl \(dqpopuli\(dq \(dqmanage\(dq}}
+and the other roles;
+.It Va .Membership.Service , .Signet
+become
+.Va .Addons.populi.service , .Addons.populi.signet ;
+.It Va .Membership
+as a test becomes
+.Va .Addons.populi .
+.El
+The shipped themes show each.
+.It
+The hooks: scribe's
+.Pa run-parts
+as
+.Pa hooks/post-publish ,
+with
+.Pa populi-mail
+in
+.Pa hooks/post-publish.d
+in place of
+.Pa post-publish-notify Ns 's
+mail to the members, and
+.Pa populi-levels
+in
+.Pa hooks/pre-publish.d
+.Pq Sx HOOKS .
+A hook that read
+.Ev SCRIBE_MEMBERS
+reads
+.Ev SCRIBE_RESTRICTED ;
+.Ev SCRIBE_LEVELS ,
+.Ev SCRIBE_REACH
+and
+.Ev SCRIBE_MEMBERSHIP
+are gone
+.Pq Xr scribe-hooks 8 .
 .Ev POPULI_COMMAND
 and
 .Ev POPULI_CONFIG
-in place of
+replace
 .Ev MEMBERS_COMMAND
 and
 .Ev MEMBERS_CONFIG .
-.Pp
-A theme of one's own moves its
-.Pa membership.html
-to
-.Pa templates/addons/populi.html
-and uses the add-on's templates
-.Pq Sx THE TEMPLATES ;
-.Va .Membership ,
-.Va .Members ,
-.Va .Subscribe ,
-.Va .Level ,
-.Va .Levels
-and the
-.Ic levels
-function are gone.
+.It
+Commit
+.Pa addons/populi ,
+.Pa site.yaml ,
+the theme and the hooks, and build the site.
+.It
+The service's settings:
+.Pa /etc/scribe/members.yaml
+becomes
+.Pa /etc/populi/populi.yaml
+.Pq Pa /usr/local/etc/populi No on FreeBSD ,
+unchanged but for the paths of its key files, which move beside it;
+.Ql populi check
+reads it all.
+The database stays where it is.
+.It
+The mail service: the line that handed bounces to
+.Ql scribe-members bounce
+hands them to
+.Ql populi bounce --config /etc/populi/populi.yaml
+.Pq Pa examples/mail/smtpd-bounces.conf .
+.It
+Enable and start populi
+.Pq Ql rcctl enable populi ,
+.Ql sysrc populi_enable=YES ,
+.Ql systemctl enable --now populi ,
+then scribe.
+It listens where
+.Ic scribe-members
+did, so the web server's configuration does not change.
+.El
 .Sh SEE ALSO
 .Xr scribe 1 ,
 .Xr scribe-addons 5 ,

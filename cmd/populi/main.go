@@ -37,6 +37,7 @@ commands:
   serve [--config FILE]   answer the web server and the site's pages
   check [--config FILE]   read the configuration, the site's membership and the database, and say what is wrong
   init CONTENT            write the add-on's directory, addons/populi, into a content repository
+  migrate [-n] CONTENT    move a site's membership from site.yaml (scribe before 0.31.0) into addons/populi
   hook pre-publish [--config FILE]
                           refuse a page whose access names no level (a pre-publish hook)
   mail-publish [--config FILE]
@@ -93,6 +94,43 @@ func main() {
 			fmt.Println("wrote", f)
 		}
 		fmt.Println("populi: change the levels in membership.yaml, then commit addons/populi (populi(7))")
+	case "migrate":
+		args := os.Args[2:]
+		dry := len(args) > 0 && args[0] == "-n"
+		if dry {
+			args = args[1:]
+		}
+		if len(args) != 1 {
+			usage()
+		}
+		mig, err := members.Migrate(args[0], dry)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "populi: migrate:", err)
+			os.Exit(1)
+		}
+		files := make([]string, 0, len(mig.Files))
+		for f := range mig.Files {
+			files = append(files, f)
+		}
+		slices.Sort(files)
+		verb := "wrote"
+		if dry {
+			verb = "would write"
+		}
+		for _, f := range files {
+			fmt.Println(verb, f)
+		}
+		fmt.Println(verb, "site.yaml, without access and membership")
+		if dry {
+			fmt.Printf("\n--- %s\n%s\n--- %s\n%s", "addons/populi/addon.yaml", mig.Files["addons/populi/addon.yaml"],
+				"addons/populi/"+members.SettingsFile, mig.Files["addons/populi/"+members.SettingsFile])
+			fmt.Printf("--- site.yaml\n%s", mig.SiteYAML)
+		}
+		fmt.Println("\nLeft to do (nothing is committed):")
+		for _, n := range mig.Notes {
+			fmt.Println("  - " + n)
+		}
+		fmt.Println("  - commit: git add addons/populi site.yaml && git commit")
 	case "hook":
 		if len(os.Args) < 3 || os.Args[2] != "pre-publish" {
 			usage()

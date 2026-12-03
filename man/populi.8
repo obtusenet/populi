@@ -18,6 +18,10 @@
 .Cm init
 .Ar content
 .Nm
+.Cm migrate
+.Op Fl n
+.Ar content
+.Nm
 .Cm hook pre-publish
 .Op Fl -config Ar file
 .Nm
@@ -77,6 +81,23 @@ into the content repository at
 for the administrator to change and commit
 .Pq Xr populi 7 , THE ADD-ON .
 It writes nothing over a directory that is there, and commits nothing.
+.It Cm migrate
+Move the membership of a site of before scribe 0.31.0 from
+.Pa site.yaml Ns 's
+.Cm access
+and
+.Cm membership
+into
+.Pa addons/populi ,
+take them out of
+.Pa site.yaml ,
+and list what is left to the administrator
+.Pq Xr populi 7 , MOVING A SITE .
+With
+.Fl n
+it writes nothing and shows what it would write.
+It refuses a site that has the add-on already, or whose membership is
+not enabled, and commits nothing.
 .It Cm hook pre-publish
 The check of a
 .Pa pre-publish

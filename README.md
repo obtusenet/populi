@@ -195,10 +195,12 @@ can have a section of settings on the member's page (`addons` in
 
 Before scribe 0.31.0 the member service was `scribe-members`, part of
 scribe, and a site's membership was in `site.yaml`.  `populi(7)`,
-MOVING A SITE, lists the steps: `populi init`, the levels into
-`membership.yaml`, `/etc/scribe/members.yaml` to
-`/etc/populi/populi.yaml` (unchanged), the hooks, and the theme.  The
-database stays where it is.
+MOVING A SITE, lists the steps.  `populi migrate -n <content>` shows,
+and `populi migrate <content>` does, the move of the levels and the
+membership section into `addons/populi`, and lists what is left by
+hand: a theme of the site's own, the hooks, and
+`/etc/scribe/members.yaml` to `/etc/populi/populi.yaml` (unchanged but
+for its paths).  The database stays where it is.
 
 ## Documentation
 

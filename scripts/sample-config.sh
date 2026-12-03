@@ -20,7 +20,7 @@ sample="$here/../examples/populi.yaml"
 out=$(sed \
 	-e "s|^listen: \"127.0.0.1:9095\"\$|listen: \"$1\"|" \
 	-e "s|^content: /var/www/scribe/content\$|content: $2|" \
-	-e "s|^database: /var/db/scribe/db/members.db\$|database: $3|" \
+	-e "s|^database: /var/www/scribe/db/members.db\$|database: $3|" \
 	-e "s|/etc/populi/signet.key|$4/signet.key|" \
 	-e "s|/etc/populi/admin.key|$4/admin.key|" "$sample")
 # Each setting must have been found, or the sample has changed under

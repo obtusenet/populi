@@ -11,7 +11,7 @@
 listen: "127.0.0.1:9095"
 content: /var/www/scribe/content
 # out: the built site; site.yaml's output_dir when not given.
-database: /var/db/scribe/db/members.db
+database: /var/www/scribe/db/members.db
 
 # The members' signet (examples/signet/signet-members.yaml), never the
 # editors'.
@@ -20,9 +20,8 @@ signet:
   api_key_file: /etc/populi/signet.key     # signet client-add's key, root:_scribe 0640
   cookie: member
 
-# Mail on publish (populi mail-publish, run by the sample
-# post-publish-notify hook), for the page types site.yaml's
-# membership: mail: types names.
+# Mail on publish (populi mail-publish, run by the populi-mail hook),
+# for the page types the add-on's membership.yaml mail: types names.
 mail:
   from: "Example Site <news@example.com>"
   # provider: sendmail                  # the system's mail service
