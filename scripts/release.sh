@@ -54,8 +54,14 @@ sed -i "s/^DISTVERSION=	.*/DISTVERSION=	$V/" packaging/freebsd/Makefile
 make sbom
 go test ./internal/sbom
 git add -u
-git commit -q -m "release: $V"
-echo "committed release: $V"
+# The first release names the version the tree has already: nothing to
+# commit then.
+if git diff --cached --quiet; then
+	echo "the tree says $V already: no release commit"
+else
+	git commit -q -m "release: $V"
+	echo "committed release: $V"
+fi
 
 echo "--- 3. the release files and their checksums"
 ./scripts/mkdistfile.sh
