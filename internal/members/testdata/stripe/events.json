@@ -1,0 +1,584 @@
+{
+    "object": "list",
+    "data": [
+        {
+            "id": "evt_1Uij31TESTACCT00eC6TpLBl",
+            "object": "event",
+            "api_version": "2025-08-27.basil",
+            "created": 1796339059,
+            "data": {
+                "object": {
+                    "id": "cs_test_a0TOgfpI2WIzh2Wo8kDMzA30FYZ2mkF5ITj9RHfrRw7czLF0OQTJ2UVr2h",
+                    "object": "checkout.session",
+                    "adaptive_pricing": {
+                        "enabled": true
+                    },
+                    "after_expiration": null,
+                    "allow_promotion_codes": null,
+                    "allowed_payment_method_types": null,
+                    "amount_subtotal": 100,
+                    "amount_total": 100,
+                    "automatic_tax": {
+                        "address_collection_precision": null,
+                        "enabled": false,
+                        "liability": null,
+                        "provider": null,
+                        "status": null
+                    },
+                    "billing_address_collection": null,
+                    "branding_settings": {
+                        "background_color": "#ffffff",
+                        "border_style": "rounded",
+                        "button_color": "#0074d4",
+                        "display_name": "Obtusenet Networking sandbox",
+                        "font_family": "default",
+                        "icon": null,
+                        "logo": null
+                    },
+                    "cancel_url": "https://x0001.scrapnfun.com/subscribe",
+                    "client_reference_id": "probe@populi.invalid",
+                    "client_secret": null,
+                    "collected_information": {
+                        "business_name": null,
+                        "individual_name": null,
+                        "shipping_details": null
+                    },
+                    "consent": null,
+                    "consent_collection": null,
+                    "created": 1796339037,
+                    "currency": "usd",
+                    "currency_conversion": null,
+                    "custom_fields": [],
+                    "custom_text": {
+                        "after_submit": null,
+                        "shipping_address": null,
+                        "submit": null,
+                        "terms_of_service_acceptance": null
+                    },
+                    "customer": "cus_VkDT0VOyeXawbX",
+                    "customer_account": null,
+                    "customer_creation": null,
+                    "customer_details": {
+                        "address": null,
+                        "business_name": null,
+                        "email": "probe@populi.invalid",
+                        "individual_name": null,
+                        "name": null,
+                        "phone": null,
+                        "tax_exempt": "none",
+                        "tax_ids": null
+                    },
+                    "customer_email": null,
+                    "discounts": [],
+                    "expires_at": 1796425437,
+                    "integration_identifier": null,
+                    "invoice": null,
+                    "invoice_creation": null,
+                    "livemode": false,
+                    "locale": null,
+                    "managed_payments": {
+                        "enabled": false
+                    },
+                    "marketing_attributions": null,
+                    "metadata": {
+                        "populi_member": "probe@populi.invalid"
+                    },
+                    "mode": "subscription",
+                    "origin_context": null,
+                    "payment_intent": null,
+                    "payment_link": null,
+                    "payment_method_collection": "always",
+                    "payment_method_configuration_details": {
+                        "id": "pmc_1SAZrvTESTACCT00F9NuFfuY",
+                        "parent": null
+                    },
+                    "payment_method_options": {
+                        "card": {
+                            "request_three_d_secure": "automatic"
+                        }
+                    },
+                    "payment_method_types": [
+                        "card",
+                        "klarna",
+                        "link",
+                        "cashapp",
+                        "amazon_pay"
+                    ],
+                    "payment_status": "unpaid",
+                    "permissions": null,
+                    "phone_number_collection": {
+                        "enabled": false
+                    },
+                    "recovered_from": null,
+                    "saved_payment_method_options": {
+                        "allow_redisplay_filters": [
+                            "always"
+                        ],
+                        "payment_method_remove": "disabled",
+                        "payment_method_save": null
+                    },
+                    "setup_intent": null,
+                    "shipping_address_collection": null,
+                    "shipping_cost": null,
+                    "shipping_options": [],
+                    "status": "expired",
+                    "submit_type": null,
+                    "subscription": null,
+                    "success_url": "https://x0001.scrapnfun.com/account?paid={CHECKOUT_SESSION_ID}",
+                    "total_details": {
+                        "amount_discount": 0,
+                        "amount_shipping": 0,
+                        "amount_tax": 0
+                    },
+                    "ui_mode": "hosted",
+                    "url": null,
+                    "wallet_options": null
+                }
+            },
+            "livemode": false,
+            "pending_webhooks": 0,
+            "request": {
+                "id": "req_If1xfTS71GCpKG",
+                "idempotency_key": "ea8e1c44-db27-4e2d-a9b6-f8adfdfd643b"
+            },
+            "type": "checkout.session.expired"
+        },
+        {
+            "id": "evt_1Uij2zTESTACCT000uS1WaGx",
+            "object": "event",
+            "api_version": "2025-08-27.basil",
+            "created": 1796339057,
+            "data": {
+                "object": {
+                    "id": "sub_1Uij2oTESTACCT00CTmZEb1G",
+                    "object": "subscription",
+                    "application": null,
+                    "application_fee_percent": null,
+                    "automatic_tax": {
+                        "disabled_reason": null,
+                        "enabled": false,
+                        "liability": null
+                    },
+                    "billing_cycle_anchor": 1796339046,
+                    "billing_cycle_anchor_config": null,
+                    "billing_mode": {
+                        "flexible": {
+                            "proration_discounts": "included"
+                        },
+                        "type": "flexible",
+                        "updated_at": 1796339046
+                    },
+                    "billing_thresholds": null,
+                    "cancel_at": null,
+                    "cancel_at_period_end": false,
+                    "canceled_at": 1796339057,
+                    "cancellation_details": {
+                        "comment": null,
+                        "feedback": null,
+                        "feedback_option": null,
+                        "reason": "cancellation_requested"
+                    },
+                    "collection_method": "charge_automatically",
+                    "created": 1796339046,
+                    "currency": "usd",
+                    "customer": "cus_VkDT0VOyeXawbX",
+                    "customer_account": null,
+                    "days_until_due": null,
+                    "default_payment_method": null,
+                    "default_source": null,
+                    "default_tax_rates": [],
+                    "description": null,
+                    "discounts": [],
+                    "ended_at": 1796339057,
+                    "invoice_settings": {
+                        "account_tax_ids": null,
+                        "custom_fields": null,
+                        "description": null,
+                        "footer": null,
+                        "issuer": {
+                            "type": "self"
+                        }
+                    },
+                    "items": {
+                        "object": "list",
+                        "data": [
+                            {
+                                "id": "si_VkDTwmDSsiGRpI",
+                                "object": "subscription_item",
+                                "billing_thresholds": null,
+                                "created": 1796339047,
+                                "current_period_end": 1799017446,
+                                "current_period_start": 1796339046,
+                                "current_trial": null,
+                                "discounts": [],
+                                "metadata": {},
+                                "plan": {
+                                    "id": "price_1UiinETESTACCT004yRaNrvB",
+                                    "object": "plan",
+                                    "active": true,
+                                    "amount": 200,
+                                    "amount_decimal": "200",
+                                    "billing_scheme": "per_unit",
+                                    "created": 1796338080,
+                                    "currency": "usd",
+                                    "interval": "month",
+                                    "interval_count": 1,
+                                    "livemode": false,
+                                    "metadata": {},
+                                    "meter": null,
+                                    "nickname": null,
+                                    "product": "prod_VkDDV9WVJB3oIC",
+                                    "tiers_mode": null,
+                                    "transform_usage": null,
+                                    "trial_period_days": null,
+                                    "usage_type": "licensed"
+                                },
+                                "price": {
+                                    "id": "price_1UiinETESTACCT004yRaNrvB",
+                                    "object": "price",
+                                    "active": true,
+                                    "billing_scheme": "per_unit",
+                                    "created": 1796338080,
+                                    "currency": "usd",
+                                    "custom_unit_amount": null,
+                                    "livemode": false,
+                                    "lookup_key": null,
+                                    "metadata": {},
+                                    "nickname": null,
+                                    "product": "prod_VkDDV9WVJB3oIC",
+                                    "recurring": {
+                                        "interval": "month",
+                                        "interval_count": 1,
+                                        "meter": null,
+                                        "trial_period_days": null,
+                                        "usage_type": "licensed"
+                                    },
+                                    "tax_behavior": "exclusive",
+                                    "tiers_mode": null,
+                                    "transform_quantity": null,
+                                    "type": "recurring",
+                                    "unit_amount": 200,
+                                    "unit_amount_decimal": "200"
+                                },
+                                "quantity": 1,
+                                "subscription": "sub_1Uij2oTESTACCT00CTmZEb1G",
+                                "tax_rates": []
+                            }
+                        ],
+                        "has_more": false,
+                        "total_count": 1,
+                        "url": "/v1/subscription_items?subscription=sub_1Uij2oTESTACCT00CTmZEb1G"
+                    },
+                    "latest_invoice": "in_1Uij2pTESTACCT0008WcKTkY",
+                    "livemode": false,
+                    "managed_payments": {
+                        "enabled": false
+                    },
+                    "metadata": {
+                        "populi_member": "probe@populi.invalid"
+                    },
+                    "next_pending_invoice_item_invoice": null,
+                    "on_behalf_of": null,
+                    "pause_collection": null,
+                    "payment_settings": {
+                        "payment_method_options": null,
+                        "payment_method_types": null,
+                        "save_default_payment_method": "off"
+                    },
+                    "pending_invoice_item_interval": null,
+                    "pending_setup_intent": null,
+                    "pending_update": null,
+                    "plan": {
+                        "id": "price_1UiinETESTACCT004yRaNrvB",
+                        "object": "plan",
+                        "active": true,
+                        "amount": 200,
+                        "amount_decimal": "200",
+                        "billing_scheme": "per_unit",
+                        "created": 1796338080,
+                        "currency": "usd",
+                        "interval": "month",
+                        "interval_count": 1,
+                        "livemode": false,
+                        "metadata": {},
+                        "meter": null,
+                        "nickname": null,
+                        "product": "prod_VkDDV9WVJB3oIC",
+                        "tiers_mode": null,
+                        "transform_usage": null,
+                        "trial_period_days": null,
+                        "usage_type": "licensed"
+                    },
+                    "quantity": 1,
+                    "schedule": null,
+                    "start_date": 1796339046,
+                    "status": "incomplete_expired",
+                    "test_clock": null,
+                    "transfer_data": null,
+                    "trial_end": null,
+                    "trial_settings": {
+                        "end_behavior": {
+                            "billing_cycle_anchor": "now",
+                            "missing_payment_method": "create_invoice"
+                        }
+                    },
+                    "trial_start": null
+                },
+                "previous_attributes": {
+                    "canceled_at": null,
+                    "cancellation_details": {
+                        "reason": null
+                    },
+                    "ended_at": null,
+                    "status": "incomplete"
+                }
+            },
+            "livemode": false,
+            "pending_webhooks": 0,
+            "request": {
+                "id": "req_gF3IkdLHm0zOgu",
+                "idempotency_key": null
+            },
+            "type": "customer.subscription.updated"
+        },
+        {
+            "id": "evt_1Uij2qTESTACCT00hvmbH9tw",
+            "object": "event",
+            "api_version": "2025-08-27.basil",
+            "created": 1796339047,
+            "data": {
+                "object": {
+                    "id": "sub_1Uij2oTESTACCT00CTmZEb1G",
+                    "object": "subscription",
+                    "application": null,
+                    "application_fee_percent": null,
+                    "automatic_tax": {
+                        "disabled_reason": null,
+                        "enabled": false,
+                        "liability": null
+                    },
+                    "billing_cycle_anchor": 1796339046,
+                    "billing_cycle_anchor_config": null,
+                    "billing_mode": {
+                        "flexible": {
+                            "proration_discounts": "included"
+                        },
+                        "type": "flexible",
+                        "updated_at": 1796339046
+                    },
+                    "billing_thresholds": null,
+                    "cancel_at": null,
+                    "cancel_at_period_end": false,
+                    "canceled_at": null,
+                    "cancellation_details": {
+                        "comment": null,
+                        "feedback": null,
+                        "feedback_option": null,
+                        "reason": null
+                    },
+                    "collection_method": "charge_automatically",
+                    "created": 1796339046,
+                    "currency": "usd",
+                    "customer": "cus_VkDT0VOyeXawbX",
+                    "customer_account": null,
+                    "days_until_due": null,
+                    "default_payment_method": null,
+                    "default_source": null,
+                    "default_tax_rates": [],
+                    "description": null,
+                    "discounts": [],
+                    "ended_at": null,
+                    "invoice_settings": {
+                        "account_tax_ids": null,
+                        "custom_fields": null,
+                        "description": null,
+                        "footer": null,
+                        "issuer": {
+                            "type": "self"
+                        }
+                    },
+                    "items": {
+                        "object": "list",
+                        "data": [
+                            {
+                                "id": "si_VkDTwmDSsiGRpI",
+                                "object": "subscription_item",
+                                "billing_thresholds": null,
+                                "created": 1796339047,
+                                "current_period_end": 1799017446,
+                                "current_period_start": 1796339046,
+                                "current_trial": null,
+                                "discounts": [],
+                                "metadata": {},
+                                "plan": {
+                                    "id": "price_1UiinETESTACCT004yRaNrvB",
+                                    "object": "plan",
+                                    "active": true,
+                                    "amount": 200,
+                                    "amount_decimal": "200",
+                                    "billing_scheme": "per_unit",
+                                    "created": 1796338080,
+                                    "currency": "usd",
+                                    "interval": "month",
+                                    "interval_count": 1,
+                                    "livemode": false,
+                                    "metadata": {},
+                                    "meter": null,
+                                    "nickname": null,
+                                    "product": "prod_VkDDV9WVJB3oIC",
+                                    "tiers_mode": null,
+                                    "transform_usage": null,
+                                    "trial_period_days": null,
+                                    "usage_type": "licensed"
+                                },
+                                "price": {
+                                    "id": "price_1UiinETESTACCT004yRaNrvB",
+                                    "object": "price",
+                                    "active": true,
+                                    "billing_scheme": "per_unit",
+                                    "created": 1796338080,
+                                    "currency": "usd",
+                                    "custom_unit_amount": null,
+                                    "livemode": false,
+                                    "lookup_key": null,
+                                    "metadata": {},
+                                    "nickname": null,
+                                    "product": "prod_VkDDV9WVJB3oIC",
+                                    "recurring": {
+                                        "interval": "month",
+                                        "interval_count": 1,
+                                        "meter": null,
+                                        "trial_period_days": null,
+                                        "usage_type": "licensed"
+                                    },
+                                    "tax_behavior": "exclusive",
+                                    "tiers_mode": null,
+                                    "transform_quantity": null,
+                                    "type": "recurring",
+                                    "unit_amount": 200,
+                                    "unit_amount_decimal": "200"
+                                },
+                                "quantity": 1,
+                                "subscription": "sub_1Uij2oTESTACCT00CTmZEb1G",
+                                "tax_rates": []
+                            }
+                        ],
+                        "has_more": false,
+                        "total_count": 1,
+                        "url": "/v1/subscription_items?subscription=sub_1Uij2oTESTACCT00CTmZEb1G"
+                    },
+                    "latest_invoice": "in_1Uij2pTESTACCT0008WcKTkY",
+                    "livemode": false,
+                    "managed_payments": {
+                        "enabled": false
+                    },
+                    "metadata": {
+                        "populi_member": "probe@populi.invalid"
+                    },
+                    "next_pending_invoice_item_invoice": null,
+                    "on_behalf_of": null,
+                    "pause_collection": null,
+                    "payment_settings": {
+                        "payment_method_options": null,
+                        "payment_method_types": null,
+                        "save_default_payment_method": "off"
+                    },
+                    "pending_invoice_item_interval": null,
+                    "pending_setup_intent": null,
+                    "pending_update": null,
+                    "plan": {
+                        "id": "price_1UiinETESTACCT004yRaNrvB",
+                        "object": "plan",
+                        "active": true,
+                        "amount": 200,
+                        "amount_decimal": "200",
+                        "billing_scheme": "per_unit",
+                        "created": 1796338080,
+                        "currency": "usd",
+                        "interval": "month",
+                        "interval_count": 1,
+                        "livemode": false,
+                        "metadata": {},
+                        "meter": null,
+                        "nickname": null,
+                        "product": "prod_VkDDV9WVJB3oIC",
+                        "tiers_mode": null,
+                        "transform_usage": null,
+                        "trial_period_days": null,
+                        "usage_type": "licensed"
+                    },
+                    "quantity": 1,
+                    "schedule": null,
+                    "start_date": 1796339046,
+                    "status": "incomplete",
+                    "test_clock": null,
+                    "transfer_data": null,
+                    "trial_end": null,
+                    "trial_settings": {
+                        "end_behavior": {
+                            "billing_cycle_anchor": "now",
+                            "missing_payment_method": "create_invoice"
+                        }
+                    },
+                    "trial_start": null
+                }
+            },
+            "livemode": false,
+            "pending_webhooks": 0,
+            "request": {
+                "id": "req_6wDL0Cugq554md",
+                "idempotency_key": "populi-probe-sub-1"
+            },
+            "type": "customer.subscription.created"
+        },
+        {
+            "id": "evt_1Uij2eTESTACCT00F7G2JQGp",
+            "object": "event",
+            "api_version": "2025-08-27.basil",
+            "created": 1796339036,
+            "data": {
+                "object": {
+                    "id": "cus_VkDT0VOyeXawbX",
+                    "object": "customer",
+                    "address": null,
+                    "balance": 0,
+                    "created": 1796339036,
+                    "currency": null,
+                    "customer_account": null,
+                    "default_source": null,
+                    "delinquent": false,
+                    "description": null,
+                    "discount": null,
+                    "email": "probe@populi.invalid",
+                    "invoice_prefix": "CCGSO9ZQ",
+                    "invoice_settings": {
+                        "custom_fields": null,
+                        "default_payment_method": null,
+                        "footer": null,
+                        "rendering_options": null
+                    },
+                    "livemode": false,
+                    "metadata": {
+                        "populi_member": "probe@populi.invalid"
+                    },
+                    "name": "populi probe",
+                    "next_invoice_sequence": 1,
+                    "phone": null,
+                    "preferred_locales": [],
+                    "shipping": null,
+                    "tax_exempt": "none",
+                    "test_clock": null
+                }
+            },
+            "livemode": false,
+            "pending_webhooks": 0,
+            "request": {
+                "id": "req_dWYNp9Wx9SAPVq",
+                "idempotency_key": "populi-probe-cus-1"
+            },
+            "type": "customer.created"
+        }
+    ],
+    "has_more": false,
+    "url": "/v1/events"
+}

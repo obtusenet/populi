@@ -1,0 +1,8 @@
+Answers of Stripe's API (version 2026-11-18.endive; the events in the
+account's 2025-08-27.basil), captured from a sandbox on 2026-12-03 and
+kept as Stripe gave them, with the account's part of each id and the
+checkout address replaced.  The fake Stripe of stripe_test.go answers
+with these shapes.
+
+Copyright (c) 2026 Obtuse Networking LLC
+SPDX-License-Identifier: MIT

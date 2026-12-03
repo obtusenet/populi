@@ -837,10 +837,13 @@ and keeps in the database what the provider will say of each member;
 it takes no payments yet.
 .Pp
 The prices are the provider's.
-Each paid level has a monthly price in Stripe whose lookup key is the
-level's name;
+Each paid level has a product of its own in Stripe, and a monthly price
+whose lookup key is the level's name;
 .Nm
 keeps no amounts and no price ids.
+A member's level is told from the product of their subscription's
+price, so a level's new price, its lookup key moved to it, leaves the
+members on the old price at their level.
 Members pay on Stripe's Checkout page and change level, change card or
 cancel on Stripe's customer portal.
 The restricted key needs:

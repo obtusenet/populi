@@ -156,9 +156,10 @@ Not built yet: this is the design for populi 0.2.0, Stripe first.
   says only which levels are paid; each paid level's monthly price in
   Stripe carries the level's name as its lookup key.  populi asks
   Stripe for those prices (the subscribe page shows Stripe's amount)
-  and reads a subscription's level from its price's key.  A price
-  changes in Stripe alone, and test and live prices never reach the
-  content repository.
+  and tells a subscription's level from its price's product, one product
+  per level.  A price changes in Stripe alone (a new price, the lookup
+  key moved to it), members on the old price keep their level, and test
+  and live prices never reach the content repository.
 - **The provider's rules for changes, by configuration.**  An upgrade
   is charged its prorated difference at once and holds from then; a
   downgrade or a cancel waits for the renewal date, and the member

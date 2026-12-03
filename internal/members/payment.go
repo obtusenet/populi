@@ -42,9 +42,6 @@ type Stripe struct {
 	KeyFile string `yaml:"key_file"`
 }
 
-// The payment providers populi knows.
-var paymentProviders = []string{"stripe"}
-
 const (
 	defaultGrace = 72 * time.Hour
 	defaultPoll  = 5 * time.Minute
@@ -74,12 +71,8 @@ func (p *Payment) check() error {
 	if p == nil {
 		return nil
 	}
-	known := false
-	for _, n := range paymentProviders {
-		known = known || p.Provider == n
-	}
-	if !known {
-		return fmt.Errorf("payment.provider: %q is not one of %s", p.Provider, strings.Join(paymentProviders, ", "))
+	if _, ok := payProviders[p.Provider]; !ok {
+		return fmt.Errorf("payment.provider: %q is not one of %s", p.Provider, strings.Join(PayProviderNames(), ", "))
 	}
 	if p.Grace != nil && *p.Grace < 0 {
 		return errors.New("payment.grace cannot be negative")
