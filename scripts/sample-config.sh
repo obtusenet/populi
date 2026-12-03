@@ -9,7 +9,7 @@
 #
 # The sample is examples/populi.yaml, so there is one text
 # to keep up to date.  Only the listen, content and database settings,
-# and the directory of the two key files, change.
+# and the directory of the key files, change.
 set -eu
 if [ $# -ne 4 ]; then
 	echo "usage: $0 listen content database etcdir" >&2
@@ -22,7 +22,9 @@ out=$(sed \
 	-e "s|^content: /var/www/scribe/content\$|content: $2|" \
 	-e "s|^database: /var/www/scribe/db/members.db\$|database: $3|" \
 	-e "s|/etc/populi/signet.key|$4/signet.key|" \
-	-e "s|/etc/populi/admin.key|$4/admin.key|" "$sample")
+	-e "s|/etc/populi/admin.key|$4/admin.key|" \
+	-e "s|/etc/populi/mailgun.key|$4/mailgun.key|" \
+	-e "s|/etc/populi/stripe.key|$4/stripe.key|" "$sample")
 # Each setting must have been found, or the sample has changed under
 # this script and the package would install the wrong thing.
 for want in "listen: \"$1\"" "content: $2" "database: $3"; do

@@ -100,7 +100,8 @@ fields.  `membership.yaml`:
 
 | `membership.yaml` | Default | Meaning |
 |---|---|---|
-| `levels` | none, required | The levels, in the order the editor offers them: `name` (what a page names), `label`, `includes` (the levels whose pages this one gets too), `paid` (not acted on yet) |
+| `levels` | none, required | The levels, in the order the editor offers them: `name` (what a page names), `label`, `includes` (the levels whose pages this one gets too), `paid` (its monthly price is the payment provider's; being built, not acted on yet) |
+| `free` | none | The level of a member without a current paid level (not paid yet, or the subscription ended); an unpaid level.  None: such a member reads no members' pages |
 | `service` | `/membership` | Where the pages' script finds the member service: a path on the site's host |
 | `signet` | `/account` | Where the members' signet is on the site's host (its `base_path`) |
 | `register` | `true` | Whether readers may create their own account at the members' signet; `false` and nothing offers it |
@@ -172,6 +173,19 @@ address that bounced, or whose member reported the mail as spam, is
 mailed no more until the member, or the administrator in the panel,
 says it works again.  `examples/mail/mail-check` checks the domain's
 records, and `populi check` warns of a From address DMARC would fail.
+
+### Payment
+
+Being built (populi 0.2.0), with Stripe first: a member pays for a paid
+level on Stripe's Checkout page, and changes level, changes card or
+cancels on Stripe's customer portal.  The prices are Stripe's: each paid
+level's monthly price has the level's name as its lookup key, and
+populi keeps no amounts.  This release reads and checks the `payment:`
+section of `populi.yaml` (the provider, a restricted key in
+`/etc/populi/stripe.key`, the grace for a failed renewal, how often
+Stripe's events are read) and `membership.yaml`'s `free` level, and
+`populi check` says what it found; it takes no payments yet.
+`populi(8)`, PAYMENT.
 
 ### Administration
 

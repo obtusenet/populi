@@ -61,8 +61,8 @@ type Level struct {
 	// Includes names the levels whose pages this level gets as well:
 	// vip includes advanced, so a page for advanced is also vip's.
 	Includes []string `yaml:"includes,omitempty" json:"includes,omitempty"`
-	// Paid says a member of this level pays for it.  Read and shown,
-	// not yet acted on.
+	// Paid says a member of this level pays for it: its monthly price
+	// is the payment provider's, found by the level's name (payment.go).
 	Paid bool `yaml:"paid,omitempty" json:"paid,omitempty"`
 }
 
@@ -78,6 +78,10 @@ type Membership struct {
 	// Register says whether readers may create their own account in
 	// the members' signet: true when not given.
 	Register *bool `yaml:"register,omitempty"`
+	// Free is the level of a member without a current paid level: one
+	// who has not paid, or whose subscription ended.  An unpaid level;
+	// not given, such a member reads no members' pages.
+	Free string `yaml:"free,omitempty"`
 	// Mail is which pages are mailed to the members when first
 	// published.
 	Mail *MembershipMail `yaml:"mail,omitempty"`
@@ -240,6 +244,15 @@ func (s *Site) check() error {
 	}
 	if len(s.Access) == 0 {
 		return errors.New("levels: there are none: a member has one")
+	}
+	if m.Free != "" {
+		l, ok := s.Level(m.Free)
+		switch {
+		case !ok:
+			return fmt.Errorf("free: %q is not a level", m.Free)
+		case l.Paid:
+			return fmt.Errorf("free: %q is a paid level", m.Free)
+		}
 	}
 	return nil
 }

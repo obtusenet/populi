@@ -221,7 +221,7 @@ func TestMigrateFrom1(t *testing.T) {
 	var v int
 	s.db.QueryRow(`SELECT version FROM members_schema`).Scan(&v)
 	m, err := s.Get(context.Background(), "old@example.com")
-	if v != 2 || err != nil || m.MailState != MailOK || !m.MailPosts {
+	if v != schemaVersion || err != nil || m.MailState != MailOK || !m.MailPosts {
 		t.Errorf("version %d, member %+v, %v", v, m, err)
 	}
 	if list, _ := s.Recipients(context.Background(), nil, ""); len(list) != 1 {

@@ -63,6 +63,11 @@ type Service struct {
 	// sends nothing.
 	Mail     Mail
 	Provider Provider
+	// Payment is how members pay (populi.yaml payment); nil: populi
+	// takes no payments.  StripeKey is the stripe provider's key, read
+	// when the service starts.
+	Payment   *Payment
+	StripeKey StripeKey
 
 	mu      sync.Mutex
 	site    Site

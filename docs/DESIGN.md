@@ -142,6 +142,77 @@ member service, page by page, whether the session's level reaches it.
   receiver would, as a script the administrator runs, outside the
   service.
 
+## Payment
+
+Not built yet: this is the design for populi 0.2.0, Stripe first.
+
+- **The provider hosts the money.**  The card form is Stripe's
+  Checkout and the subscription's management (a new card, another
+  level, cancelling) is Stripe's customer portal; populi never sees a
+  card, and has no pages of its own for what the provider already
+  does well.  A member pays, changes level or cancels at any time
+  without an administrator.
+- **Prices live in the provider, not in populi.**  `membership.yaml`
+  says only which levels are paid; each paid level's monthly price in
+  Stripe carries the level's name as its lookup key.  populi asks
+  Stripe for those prices (the subscribe page shows Stripe's amount)
+  and reads a subscription's level from its price's key.  A price
+  changes in Stripe alone, and test and live prices never reach the
+  content repository.
+- **The provider's rules for changes, by configuration.**  An upgrade
+  is charged its prorated difference at once and holds from then; a
+  downgrade or a cancel waits for the renewal date, and the member
+  keeps the level until then.  These are the portal's settings;
+  populi follows the subscription's current price and status, so it
+  holds no rules of its own about when a change counts.
+- **Facts in the database, the level computed.**  The members table
+  keeps what the provider said (customer, subscription, status, the
+  period's end, the price's level) and what an administrator granted;
+  the level that opens pages is computed at every request: an
+  administrator's grant first; else the subscription's level while it
+  is active, or past due within the grace after the period's end
+  (`populi.yaml`, so a failed card is not an instant lock-out while the
+  provider retries); else the site's free level (`membership.yaml`
+  `free`); else nothing.  A member who has not paid, or whose
+  subscription ended, falls to the free level, never to a paid one.
+- **Read, not received.**  Events are polled from the provider's event
+  list with a cursor, as mail events are: a test site behind NAT has no
+  address the provider can reach.  Webhooks come later, beside polling,
+  not instead.  An event is read only as "this subscription changed",
+  and the subscription is then fetched in the API version populi pins:
+  Stripe renders an event in the version current when it was made, and
+  re-reading makes a missed or reordered event harmless.  A populi down
+  longer than the provider keeps events (30 days for Stripe) re-reads
+  its members' subscriptions.
+- **The return is checked, not trusted.**  Coming back from Checkout,
+  the page posts the session's id; populi fetches the session from
+  Stripe and records it only if it is this member's and complete.  The
+  member has the level at once, without waiting for a poll.
+- **populi makes the provider's customer**, one per member, before the
+  first payment: the member and the customer are tied by id, not by an
+  address that can change, and a test can make the customer on one of
+  Stripe's test clocks to run months of renewals in minutes.
+- **An administrator may grant a paid level without payment.**  The
+  grant is recorded as such (who, when), stands until the level is set
+  again, and never touches the provider; the panel shows a
+  subscription beside it, so a member who pays as well is seen.
+- **Deleting an account cancels its subscription** at once, with no
+  refund; refunds are the provider's dashboard's.
+- **Plain HTTP, no provider library.**  populi makes seven calls to
+  Stripe, form-encoded, with the API version pinned and an idempotency
+  key on each create.  A vendored SDK would be larger than the code it
+  saves and would move with the provider's releases, not populi's.
+- **Providers compiled in, behaving alike.**  As for mail: an interface
+  (start a payment, confirm a return, open the management page, cancel,
+  read events), one file per provider, chosen in `populi.yaml`.
+  PayPal and Square are expected later, and should look the same to
+  the member and to populi as far as each provider allows.
+- **Fail closed.**  A provider that cannot be reached grants and extends
+  nothing: the member keeps the facts last read, a new payment cannot
+  start (503), and the period's end, not populi's uptime, ends a paid
+  level.  The key is a restricted one, with only the permissions these
+  calls need, in a file others cannot read.
+
 
 <!-- Copyright (c) 2026 Obtuse Networking LLC
      SPDX-License-Identifier: MIT -->

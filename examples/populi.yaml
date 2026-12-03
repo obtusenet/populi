@@ -49,3 +49,14 @@ admin:
   api_key_file: /etc/populi/admin.key      # signet client-add on the editors' signet
   cookie: signetid
   login: /auth/login
+
+# Payment for the paid levels (populi(8), PAYMENT): being built, read
+# and checked only.  The prices are Stripe's: each paid level's monthly
+# price has the level's name as its lookup key.  Leave it out to take
+# no payments.
+#payment:
+#  provider: stripe
+#  grace: 72h                           # a failed renewal keeps the level this long
+#  poll: 5m                             # how often Stripe's events are read
+#  stripe:
+#    key_file: /etc/populi/stripe.key   # a restricted key (rk_), root:_scribe 0640

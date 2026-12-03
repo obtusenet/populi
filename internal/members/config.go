@@ -46,6 +46,9 @@ type Config struct {
 	// Admin is the editors' signet, for the members' administration
 	// panel.  Not given: there is no panel.
 	Admin *Admin `yaml:"admin,omitempty"`
+	// Payment is how members pay for paid levels (payment.go).  Not
+	// given: populi takes no payments.
+	Payment *Payment `yaml:"payment,omitempty"`
 }
 
 // Admin is how the administration panel knows its users: the editors'
@@ -109,6 +112,9 @@ func LoadConfig(path string) (Config, error) {
 	if c.Mail.Mailgun != nil {
 		paths = append(paths, &c.Mail.Mailgun.APIKeyFile)
 	}
+	if c.Payment != nil && c.Payment.Stripe != nil {
+		paths = append(paths, &c.Payment.Stripe.KeyFile)
+	}
 	for _, p := range paths {
 		if *p != "" && !filepath.IsAbs(*p) {
 			*p = filepath.Join(dir, *p)
@@ -144,6 +150,9 @@ func (c *Config) validate() error {
 		return errors.New("signet.cache cannot be negative")
 	}
 	if err := c.Mail.check(); err != nil {
+		return err
+	}
+	if err := c.Payment.check(); err != nil {
 		return err
 	}
 	if a := c.Admin; a != nil {

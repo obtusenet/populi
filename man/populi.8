@@ -293,6 +293,35 @@ for bounces: each message is sent from
 .Ql local+<token>@domain ,
 its own, so a bounce says which message it was, and to whom.
 Not given: the sender's address, and bounces are not read.
+.It Cm payment.provider
+How members pay for a paid level:
+.Cm stripe
+.Pq Sx PAYMENT .
+Without a
+.Cm payment
+section
+.Nm
+takes no payments.
+.It Cm payment.grace
+How long after the end of the period paid for a member whose renewal
+failed keeps the paid level, while the provider tries the payment
+again; 72h by default.
+.It Cm payment.poll
+How often the provider's events are read, between 1m and 24h; 5m by
+default.
+.It Cm payment.stripe.key_file
+The file holding the Stripe API key: a restricted key,
+.Ql rk_test_...
+in a sandbox or
+.Ql rk_live_... ,
+with the permissions
+.Sx PAYMENT
+lists.
+One others can read is refused, and so is a publishable key
+.Pq Ql pk_... ;
+a secret key
+.Pq Ql sk_...
+works, with a warning, since it can do anything in the account.
 .El
 .Sh ACCESS
 The pages for members are in one directory of the site,
@@ -317,7 +346,8 @@ A session may open it when signet vouches for it, its account is a
 member, active, who has accepted the current version of the license
 (on a site with one), and the member's level is one of the page's
 levels or includes one of them.
-A paid level is not checked yet: populi takes no payments.
+A paid level is not checked yet: payment is being built
+.Pq Sx PAYMENT .
 .Sh THE WEB SERVER
 Everything is under
 .Cm service
@@ -796,6 +826,44 @@ complaints and unsubscribes.
 Mailgun keeps the messages and their events for 3 to 30 days, by plan,
 in the region chosen; the site's privacy page should say that members'
 addresses go to it.
+.Sh PAYMENT
+Being built: this release reads and checks the
+.Cm payment
+settings, the Stripe key and the add-on's
+.Cm free
+level
+.Pq Xr populi 7 ,
+and keeps in the database what the provider will say of each member;
+it takes no payments yet.
+.Pp
+The prices are the provider's.
+Each paid level has a monthly price in Stripe whose lookup key is the
+level's name;
+.Nm
+keeps no amounts and no price ids.
+Members pay on Stripe's Checkout page and change level, change card or
+cancel on Stripe's customer portal.
+The restricted key needs:
+.Bl -column "Checkout Sessions" "Write" -offset indent
+.It Customers Ta Write
+.It Checkout Sessions Ta Write
+.It Customer portal Ta Write
+.It Subscriptions Ta Write
+.It Prices Ta Read
+.It Products Ta Read
+.It Events Ta Read
+.El
+.Pp
+.Cm check
+says the provider, whether the key is restricted and of a sandbox
+.Pq test
+or live, the grace and the poll, and warns of paid levels with no
+.Cm payment
+section, a
+.Cm payment
+section with no paid level, paid levels with no
+.Cm free
+level, and a secret key.
 .Sh FILES
 .Bl -tag -width Ds -compact
 .It Pa /etc/populi/populi.yaml
@@ -812,6 +880,8 @@ lines that hand bounces to
 .Cm bounce
 .It Pa examples/mail/mail-check
 a script that checks a domain's mail records
+.It Pa /etc/populi/stripe.key
+the Stripe restricted key, root:_scribe, mode 0640
 .El
 .Sh EXIT STATUS
 .Ex -std
@@ -824,4 +894,5 @@ a script that checks a domain's mail records
 .Xr scribe-serve 8 ,
 .Xr sendmail 8
 .Sh CAVEATS
-Payments are not part of this release.
+Payments are being built: the settings are read and checked, and no
+payment is taken yet.

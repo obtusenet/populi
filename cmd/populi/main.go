@@ -73,6 +73,14 @@ func main() {
 		defer svc.Store.Close()
 		if os.Args[1] == "check" {
 			// The warnings were said by setup, as serve says them.
+			if p := svc.Payment; p != nil {
+				kind := "a secret"
+				if svc.StripeKey.Restricted {
+					kind = "a restricted"
+				}
+				fmt.Printf("populi: payment: %s, %s %s mode key; grace %s, events read every %s\n",
+					p.Provider, kind, svc.StripeKey.Mode(), p.GraceFor(), p.PollEvery())
+			}
 			fmt.Println("populi: the configuration, the site's membership and the database are good")
 			return
 		}
@@ -343,6 +351,15 @@ func setup(path string) (*members.Service, string, error) {
 	for _, w := range cfg.Mail.Warnings() {
 		logger.Printf("populi: warning: %s", w)
 	}
+	var stripeKey members.StripeKey
+	if p := cfg.Payment; p != nil && p.Stripe != nil {
+		if stripeKey, err = p.Stripe.Key(); err != nil {
+			return nil, "", fmt.Errorf("populi: %w", err)
+		}
+	}
+	for _, w := range members.PaymentWarnings(cfg.Payment, stripeKey, site) {
+		logger.Printf("populi: warning: %s", w)
+	}
 	if !site.MembershipOn() {
 		logger.Printf("populi: %s has no addons/populi: every request is refused until it has (populi init)", cfg.Content)
 	}
@@ -361,7 +378,7 @@ func setup(path string) (*members.Service, string, error) {
 		return nil, "", fmt.Errorf("populi: %w", err)
 	}
 	svc := &members.Service{Content: cfg.Content, Out: cfg.Out, Store: store, Signet: v, Log: logger,
-		Mail: cfg.Mail, Provider: prov}
+		Mail: cfg.Mail, Provider: prov, Payment: cfg.Payment, StripeKey: stripeKey}
 	if a := cfg.Admin; a != nil {
 		akey, err := a.APIKey()
 		if err != nil {

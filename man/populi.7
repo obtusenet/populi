@@ -208,6 +208,7 @@ levels:
     label: VIP
     includes: [basic]
     paid: yes
+free: basic
 service: /membership
 signet: /account
 register: true
@@ -235,7 +236,15 @@ is what the pages and the editor show, the name when not given.
 names the levels whose pages this one gets as well: a member has one
 level, and reads the pages of every level it includes.
 .Cm paid
-says a member pays for the level; not acted on yet.
+says a member pays for the level: its monthly price is the payment
+provider's, found by the level's name
+.Pq Xr populi 8 , PAYMENT .
+Being built: not acted on yet.
+.It Cm free
+The level of a member without a current paid level: one who has not
+paid yet, or whose subscription ended.
+It names an unpaid level.
+Not given, such a member reads no members' pages.
 .It Cm service
 Where the pages' script finds the member service: a path on the site's
 own host, so a member's session goes with its requests.
@@ -784,4 +793,6 @@ did, so the web server's configuration does not change.
 .Xr scribe-hooks 8 ,
 .Xr scribe-serve 8
 .Sh CAVEATS
-Payments are not part of this release.
+Payments are being built
+.Pq Xr populi 8 , PAYMENT :
+the settings are read and checked, and no payment is taken yet.

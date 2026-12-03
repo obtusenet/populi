@@ -60,15 +60,49 @@ type Member struct {
 	LastSeenAt     time.Time // zero for never
 	LicenseAt      time.Time // zero for never
 	DeleteAt       time.Time // when they asked to be deleted; zero for never
-	// PaidThrough is the date a paid level is paid until; zero for
-	// none.  Not acted on until populi takes payments.
-	PaidThrough time.Time
+	// Billing is what the payment provider last said of the member's
+	// subscription; empty for a member who never paid.
+	Billing Billing
+	// Grant is a paid level an administrator gave without payment;
+	// empty for none.
+	Grant Grant
 	// MailState is what the mail system says of the address: MailOK,
 	// MailBounced or MailComplained.  Mail goes only to MailOK.
 	// MailStateAt is when it bounced or complained, or, for MailOK,
 	// when it was last said to work again (zero for never).
 	MailState   string
 	MailStateAt time.Time
+}
+
+// Billing is what a payment provider said of a member's subscription:
+// facts, as read, from which the member's level is computed
+// (populi(7), PAYMENT).
+type Billing struct {
+	// Provider is the payment provider's name ("stripe"); empty for a
+	// member who has none.
+	Provider string
+	// Customer and Subscription are the provider's ids of the member
+	// and of their subscription; Subscription is empty when they have
+	// none, or it has ended.
+	Customer     string
+	Subscription string
+	// Status is the subscription's status as the provider says it
+	// (Stripe: active, past_due, canceled...).
+	Status string
+	// Level is the level of the subscription's current price (the
+	// price's lookup key); empty for a price that names no level.
+	Level string
+	// PaidThrough is the end of the period paid for; zero for none.
+	PaidThrough time.Time
+}
+
+// Grant is a paid level given by an administrator, without payment.
+type Grant struct {
+	// Level is the level given; empty for no grant.
+	Level string
+	// By is who gave it: the administrator's address.
+	By string
+	At time.Time
 }
 
 // The states of a member's address.
@@ -158,11 +192,37 @@ var migrations = []string{
 		provider TEXT PRIMARY KEY,
 		cursor   TEXT NOT NULL
 	);`,
+	// 3 (0.2.0): payment.  The provider's facts of a member's
+	// subscription (provider, provider_customer and
+	// provider_subscription were in the first schema, unused until
+	// now), a level an administrator gave without payment, the
+	// provider's events read (kept once each) and their cursor.
+	`ALTER TABLE members ADD COLUMN pay_status TEXT NOT NULL DEFAULT '';
+	ALTER TABLE members ADD COLUMN pay_level   TEXT NOT NULL DEFAULT '';
+	ALTER TABLE members ADD COLUMN grant_level TEXT NOT NULL DEFAULT '';
+	ALTER TABLE members ADD COLUMN grant_by    TEXT NOT NULL DEFAULT '';
+	ALTER TABLE members ADD COLUMN grant_at    TEXT;
+	CREATE UNIQUE INDEX members_customer ON members (provider, provider_customer)
+		WHERE provider_customer IS NOT NULL AND provider_customer != '';
+	CREATE TABLE pay_events (
+		id       INTEGER PRIMARY KEY,
+		provider TEXT NOT NULL,
+		event_id TEXT NOT NULL,
+		type     TEXT NOT NULL,
+		at       TEXT NOT NULL,
+		email    TEXT NOT NULL DEFAULT '',
+		detail   TEXT NOT NULL DEFAULT '',
+		UNIQUE (provider, event_id)
+	);
+	CREATE TABLE pay_cursor (
+		provider TEXT PRIMARY KEY,
+		cursor   TEXT NOT NULL
+	);`,
 }
 
 // schemaVersion is the version this program writes; a database of a
 // later one is refused rather than misread.
-const schemaVersion = 2
+const schemaVersion = 3
 
 // Store is the member database.
 type Store struct {
@@ -282,15 +342,21 @@ func NormalizeEmail(e string) string { return strings.ToLower(strings.TrimSpace(
 
 const cols = `id, email, name, level, state, license_version, license_answer, mail_posts,
 	COALESCE(unsubscribe_key, ''), created_at, COALESCE(last_seen_at, ''),
-	COALESCE(license_answered_at, ''), COALESCE(delete_requested_at, ''), COALESCE(paid_through, ''),
-	mail_state, COALESCE(mail_state_at, '')`
+	COALESCE(license_answered_at, ''), COALESCE(delete_requested_at, ''),
+	mail_state, COALESCE(mail_state_at, ''),
+	COALESCE(provider, ''), COALESCE(provider_customer, ''), COALESCE(provider_subscription, ''),
+	pay_status, pay_level, COALESCE(paid_through, ''),
+	grant_level, grant_by, COALESCE(grant_at, '')`
 
 func scan(row interface{ Scan(...any) error }) (Member, error) {
 	var m Member
-	var created, seen, licensed, deleted, paid, mailAt string
+	var created, seen, licensed, deleted, paid, mailAt, granted string
+	b, g := &m.Billing, &m.Grant
 	err := row.Scan(&m.ID, &m.Email, &m.Name, &m.Level, &m.State, &m.LicenseVersion, &m.LicenseAnswer,
-		&m.MailPosts, &m.UnsubscribeKey, &created, &seen, &licensed, &deleted, &paid,
-		&m.MailState, &mailAt)
+		&m.MailPosts, &m.UnsubscribeKey, &created, &seen, &licensed, &deleted,
+		&m.MailState, &mailAt,
+		&b.Provider, &b.Customer, &b.Subscription, &b.Status, &b.Level, &paid,
+		&g.Level, &g.By, &granted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, ErrNoMember
 	}
@@ -301,8 +367,9 @@ func scan(row interface{ Scan(...any) error }) (Member, error) {
 	m.LastSeenAt = parseTime(seen)
 	m.LicenseAt = parseTime(licensed)
 	m.DeleteAt = parseTime(deleted)
-	m.PaidThrough = parseTime(paid)
+	m.Billing.PaidThrough = parseTime(paid)
 	m.MailStateAt = parseTime(mailAt)
+	m.Grant.At = parseTime(granted)
 	return m, nil
 }
 
@@ -498,6 +565,43 @@ func (s *Store) List(ctx context.Context) ([]Member, error) {
 // SetLevel changes a member's level.
 func (s *Store) SetLevel(ctx context.Context, email, level string) error {
 	return s.update(ctx, `UPDATE members SET level = ? WHERE email = ?`, level, NormalizeEmail(email))
+}
+
+// ByCustomer answers the member who is the payment provider's
+// customer.
+func (s *Store) ByCustomer(ctx context.Context, provider, customer string) (Member, error) {
+	if provider == "" || customer == "" {
+		return Member{}, ErrNoMember
+	}
+	return scan(s.db.QueryRowContext(ctx, `SELECT `+cols+` FROM members WHERE provider = ? AND provider_customer = ?`,
+		provider, customer))
+}
+
+// SetBilling records what the payment provider said of a member's
+// subscription, replacing what it said before.
+func (s *Store) SetBilling(ctx context.Context, email string, b Billing) error {
+	var paid any
+	if !b.PaidThrough.IsZero() {
+		paid = stamp(b.PaidThrough)
+	}
+	err := s.update(ctx, `UPDATE members SET provider = ?, provider_customer = ?, provider_subscription = ?,
+		pay_status = ?, pay_level = ?, paid_through = ? WHERE email = ?`,
+		b.Provider, b.Customer, b.Subscription, b.Status, b.Level, paid, NormalizeEmail(email))
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed") {
+		return fmt.Errorf("members: %s customer %s is another member's", b.Provider, b.Customer)
+	}
+	return err
+}
+
+// SetGrant records a paid level an administrator gave a member without
+// payment; an empty level ends the grant.
+func (s *Store) SetGrant(ctx context.Context, email, level, by string, now time.Time) error {
+	if level == "" {
+		return s.update(ctx, `UPDATE members SET grant_level = '', grant_by = '', grant_at = NULL WHERE email = ?`,
+			NormalizeEmail(email))
+	}
+	return s.update(ctx, `UPDATE members SET grant_level = ?, grant_by = ?, grant_at = ? WHERE email = ?`,
+		level, NormalizeEmail(by), stamp(now), NormalizeEmail(email))
 }
 
 // Restore makes a member who asked to be deleted, or was, active again.

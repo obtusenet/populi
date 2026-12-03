@@ -19,6 +19,10 @@ service: /membership
 signet: /account
 # Whether readers may create an account in the members' signet.
 register: true
+# The level of a member without a current paid level (not paid yet,
+# or the subscription ended); an unpaid level.  Not given: such a
+# member reads no members' pages.
+#free: basic
 # The page types whose first publish is mailed to the members:
 #mail:
 #  types: [post]
