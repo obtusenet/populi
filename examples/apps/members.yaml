@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# The members' administration panel in the apps bar (scribe-serve(8),
+# APPS), for the editors whose session carries the claim
+# members: admin, as the panel itself asks (populi(8),
+# ADMINISTRATION).  Copy this file and members.svg into the apps
+# directory, and change url to the panel's address (membership.yaml's
+# service, then /admin/).  In populi.yaml, admin: apps_bar gives the
+# panel the bar too.
+name: Members
+url: /membership/admin/
+icon: /etc/scribe/apps.d/members.svg
+claim:
+  members: admin

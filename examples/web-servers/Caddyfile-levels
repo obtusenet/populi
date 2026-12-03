@@ -1,0 +1,108 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+
+# Caddy for a scribe site with members (populi(7)).
+#
+# The build writes a public page at the root of the site and a page for
+# members into /members/ (restricted: dir in the members'
+# add-on's addon.yaml), whatever its
+# levels.  Who may open one is asked of the member service,
+# populi(8), by
+# forward_auth: its /membership/check answers 200 (yes, or no page
+# there: Caddy answers 404), 401 (not signed in) or 403 (signed in, and
+# not a member whose level reaches the page), for the path Caddy sends
+# in X-Forwarded-Uri.  The site is files;
+# scribe does not serve it.
+#
+#   - 401 sends the visitor to the site's sign-in page (the
+#     add-on's signin page), with the page they asked for as referrer.
+#   - 403 sends them to the subscribe page (its subscribe page).
+#   - Anything else (the member service or signet down) opens nothing.
+#   - A public page needs no session.
+#
+# The member service also answers the pages' script and the mail's
+# unsubscribe link under /membership/ (membership.yaml's service), and the
+# members' signet is under /account/ (membership.yaml's signet, its
+# base_path).  Both are on this host: the member's cookie must reach
+# them.
+#
+# This site block replaces the :8180 block of scribe's Caddyfile, and its
+# (uploads) snippet replaces that one: it covers the uploads in
+# /members/assets/ as well.  The editor's block is unchanged.
+#
+# Nothing here names a level: which members a page opens to is the
+# member service's to say, from the build, so levels come and go in
+# membership.yaml alone.  A restricted: dir other than members is changed
+# here too.
+#
+# Members often arrive from a link in mail.  With signet's default
+# cookie_samesite: strict the browser leaves the cookie out of such a
+# visit and a signed-in member is asked to sign in again; set
+# cookie_samesite: lax in the members' signet's configuration.
+#
+# The members' signet listens on 127.0.0.1:9091 (base_path /account),
+# populi on 127.0.0.1:9095.
+
+# The uploads, at /assets/ and /members/assets/: an SVG
+# opened on its own runs nothing, and no upload is sniffed as something
+# more active than its type (see scribe's Caddyfile).
+(uploads) {
+	@uploads path_regexp ^/([^/]+/)?assets/
+	header @uploads X-Content-Type-Options nosniff
+	@upload_svg path_regexp (?i)^/([^/]+/)?assets/.+\.svg$
+	header @upload_svg Content-Security-Policy "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'"
+}
+
+# The members' directory: open to the sessions the member service says
+# may.  Caddy sends the path asked for in X-Forwarded-Uri; the visitor's
+# own headers and query do not choose the check.
+(members) {
+	forward_auth 127.0.0.1:9095 {
+		uri /membership/check
+		@unauthenticated status 401
+		handle_response @unauthenticated {
+			redir * /signin.html?referrer={uri} 302
+		}
+		@forbidden status 403
+		handle_response @forbidden {
+			redir * /subscribe.html?referrer={uri} 302
+		}
+	}
+	file_server
+}
+
+:8182 {
+	log {
+		output file /var/log/caddy/members.log {
+			mode 0644
+		}
+	}
+	import uploads
+	root * /var/www/scribe/site-out
+
+	# The members' signet: signing in, creating an account, the account.
+	handle /account/* {
+		reverse_proxy 127.0.0.1:9091
+	}
+	# The member service: the pages' script, unsubscribing, and the
+	# members' administration.
+	handle /membership/* {
+		reverse_proxy 127.0.0.1:9095
+	}
+
+	# The members' directory has no front page: the site's lists its
+	# pages.
+	@members_root path /members /members/
+	handle @members_root {
+		redir * / 302
+	}
+	handle /members/* {
+		import members
+	}
+
+	# Everything else is public: the public pages, the membership pages,
+	# the feed and the sitemap.
+	handle {
+		file_server
+	}
+}

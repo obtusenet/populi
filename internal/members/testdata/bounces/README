@@ -1,0 +1,12 @@
+Bounces for bounce_test.go, kept as the mail services wrote them.
+
+opensmtpd-failed.eml  a real bounce from OpenSMTPD 7.9 (OpenBSD 8.0):
+                      the relay refused the recipient (550), so the
+                      sending smtpd wrote it.  multipart/mixed, not
+                      multipart/report.  Host names and addresses are
+                      replaced by example ones.
+rfc3464-*.eml         RFC 3464 notifications as the RFC's examples have
+                      them: a hard failure with a diagnostic, a delay,
+                      a success.
+arf-complaint.eml     an RFC 5965 abuse report (a spam complaint).
+plain.eml             a bounce with no delivery status in it.

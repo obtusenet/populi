@@ -1,0 +1,806 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,populi 8
+.Dd $Mdocdate$
+.Dt POPULI 8
+.Os
+.Sh NAME
+.Nm populi
+.Nd the member service of a scribe site
+.Sh SYNOPSIS
+.Nm
+.Cm serve
+.Op Fl -config Ar file
+.Nm
+.Cm check
+.Op Fl -config Ar file
+.Nm
+.Cm init
+.Ar content
+.Nm
+.Cm hook pre-publish
+.Op Fl -config Ar file
+.Nm
+.Cm mail-publish
+.Op Fl -config Ar file
+.Nm
+.Cm bounce
+.Fl -rcpt Ar address
+.Op Fl -config Ar file
+.Nm
+.Cm version
+.Sh DESCRIPTION
+.Nm
+knows who is a member of the site, at which level, and what they have
+agreed to and asked for, in a SQLite database of its own.
+Signet authenticates; a member is the signet account of the same email
+address.
+The web server asks
+.Nm
+whether a session may open a page for members, and the site's pages
+ask it who is signed in and change what a member may change
+.Pq Xr populi 7 .
+It is the program of the members' add-on
+.Pq Xr scribe-addons 5 ,
+whose directory in the content repository,
+.Pa addons/populi ,
+says the levels and the rest.
+.Pp
+It runs as scribe's user, which can read the content repository and the
+built site, with its own address and database.
+It answers only while the content repository has
+.Pa addons/populi ;
+otherwise every request is
+.Dq 503 Service Unavailable ,
+and nothing of the levels opens.
+.Pa site.yaml
+and the add-on's
+.Pa addon.yaml
+and
+.Pa membership.yaml
+are read again when one changes.
+.Bl -tag -width Ds
+.It Cm serve
+Answer the web server and the pages, on the address
+.Cm listen
+names, until a signal stops it.
+.It Cm check
+Read the configuration,
+.Pa site.yaml ,
+the add-on's files, the signet key and the database, say what is
+wrong, and stop.
+.It Cm init
+Write the add-on's directory,
+.Pa addons/populi ,
+into the content repository at
+.Ar content ,
+for the administrator to change and commit
+.Pq Xr populi 7 , THE ADD-ON .
+It writes nothing over a directory that is there, and commits nothing.
+.It Cm hook pre-publish
+The check of a
+.Pa pre-publish
+hook: refuse a page whose
+.Ev SCRIBE_ACCESS
+names a level the site does not have, with a line the editor shows,
+and the exit status 1.
+A public page, or a site without the add-on, passes.
+The content repository is
+.Ev SCRIBE_CONTENT ,
+or the configuration's
+.Cm content .
+The add-on's
+.Pa populi-levels
+hook runs it.
+.It Cm mail-publish
+Mail the members about the page a
+.Pa post-publish
+hook is told of
+.Pq Sx MAIL ON PUBLISH ;
+the add-on's
+.Pa populi-mail
+hook runs it.
+.It Cm bounce
+Record a bounce of the members' mail, which the mail service hands
+over on the standard input
+.Pq Sx BOUNCES .
+.It Cm version
+Print the version.
+.El
+.Sh CONFIGURATION
+.Pa /etc/populi/populi.yaml ,
+or the file
+.Fl -config
+names.
+A key it does not know is an error.
+A relative path is taken from the file's directory.
+.Bd -literal -offset indent
+listen: /var/www/run/scribe/members.sock
+content: /var/www/scribe/content
+database: /var/www/scribe/db/members.db
+signet:
+  validate_url: http://127.0.0.1:9091/account/api/v1/validate
+  api_key_file: /etc/populi/signet.key
+  cookie: member
+.Ed
+.Bl -tag -width Ds
+.It Cm listen
+.Ar host : Ns Ar port
+for HTTP, or a path starting with
+.Pa /
+for a FastCGI Unix socket, as
+.Xr scribe-serve 8 Ns 's .
+Required.
+.It Cm content
+The content repository:
+.Pa site.yaml ,
+the add-on's directory and the license page are read from it.
+Required.
+.It Cm out
+The built site: its members' access file is read from it
+.Pq Sx ACCESS ,
+and its files served for a web server that cannot ask
+.Pq Sx THE MEMBERS' FILES .
+Defaults to
+.Cm output_dir
+of
+.Pa site.yaml .
+.It Cm database
+The SQLite file of the members, made when it is not there.
+Required.
+SQLite makes the file, and the
+.Pa -wal
+and
+.Pa -shm
+files beside it, with the umask, so the directory keeps the members'
+addresses from other users: it is made, mode 770, when it is not there,
+and one that other users may enter or list is refused.
+Keep the database in a directory of its own, such as
+.Pa db/ .
+Add-ons such as comments keep their own tables in it, named
+after the add-on; only
+.Nm
+writes the
+.Li members
+table.
+.It Cm signet.validate_url
+The members' signet's
+.Pa /api/v1/validate ,
+under its
+.Cm base_path .
+Never the editors' signet: every account of that one may use the editor.
+Required.
+.It Cm signet.api_key_file
+The key
+.Ql signet client-add populi
+printed.
+A file others can read is refused.
+Required.
+.It Cm signet.cookie
+The members' signet's
+.Cm cookie_name .
+Required.
+.It Cm signet.timeout
+How long to wait for signet.
+Defaults to 5s.
+.It Cm signet.cache
+How long signet's word that a session is good is trusted.
+Defaults to 1m;
+.Cm 0s
+asks on every request.
+Who the member is and their level are read from the database every
+time, so a change there counts from the next request; only a sign-out
+waits for the cache.
+.It Cm signet.verify_tls
+.Cm no
+accepts any certificate of an https signet.
+Defaults to
+.Cm yes .
+.It Cm admin
+The editors' signet, for the administration panel
+.Pq Sx ADMINISTRATION ;
+without it there is no panel.
+It takes
+.Cm validate_url ,
+.Cm api_key_file ,
+.Cm cookie ,
+.Cm timeout ,
+.Cm cache
+and
+.Cm verify_tls
+as
+.Cm signet
+does, of the editors' signet (another client key, another cookie), and
+.Cm login ,
+the editors' signet's sign-in page as a path on this host, where an
+administrator who is not signed in is sent, and
+.Cm apps_bar ,
+the editor's apps bar script, a path on this host ending in
+.Pa /apps/bar.js
+such as
+.Pa /editor/apps/bar.js ,
+which the panel's page then loads
+.Pq Xr scribe-serve 8 , APPS .
+.It Cm mail.from
+The sender of mail on publish: an address, or
+.Ql Name <address> .
+Needed to send.
+.It Cm mail.provider
+Who delivers it:
+.Cm sendmail ,
+the default, the system's mail service, or
+.Cm mailgun ,
+Mailgun's HTTP API
+.Pq Sx MAILGUN .
+.It Cm mail.sendmail
+The mail system's
+.Xr sendmail 8 ,
+for the
+.Cm sendmail
+provider.
+Defaults to
+.Pa /usr/sbin/sendmail .
+.It Cm mail.mailgun
+The
+.Cm mailgun
+provider's settings:
+.Cm domain ,
+the sending domain at Mailgun;
+.Cm api_key_file ,
+the file holding the API key (one others can read is refused; a
+domain's sending key is not enough, since the event log and the
+suppression lists are read too);
+.Cm region ,
+.Cm us ,
+the default, or
+.Cm eu ;
+.Cm tracking ,
+Mailgun's open and click tracking,
+.Cm false
+by default;
+.Cm test_mode ,
+Mailgun takes the messages and delivers none (it charges for them all
+the same);
+.Cm poll ,
+how often its event log is read, 10m by default;
+.Cm api_url ,
+the API's address in place of the region's.
+.It Cm mail.bounces
+An address,
+.Ql local@domain ,
+for bounces: each message is sent from
+.Ql local+<token>@domain ,
+its own, so a bounce says which message it was, and to whom.
+Not given: the sender's address, and bounces are not read.
+.El
+.Sh ACCESS
+The pages for members are in one directory of the site,
+.Cm restricted: dir
+of the add-on's
+.Pa addon.yaml
+.Pq Pa /members ,
+and the build writes beside them
+.Pa .access.json ,
+each page's levels
+.Pq Xr scribe-content 5 ,
+which
+.Nm
+reads from
+.Cm out ,
+again whenever the build replaces it.
+A path of the directory belongs to a page:
+.Pa /<dir>/<slug>.html ,
+and its files,
+.Pa /<dir>/assets/<slug>/ .
+A session may open it when signet vouches for it, its account is a
+member, active, who has accepted the current version of the license
+(on a site with one), and the member's level is one of the page's
+levels or includes one of them.
+A paid level is not checked yet: populi takes no payments.
+.Sh THE WEB SERVER
+Everything is under
+.Cm service
+of the add-on's
+.Pa membership.yaml ,
+.Pa /membership
+by default, on the site's own host:
+.Bl -tag -width Ds
+.It GET Pa <service>/check
+For a web server's forward-auth (Caddy's
+.Cm forward_auth ,
+nginx's
+.Cm auth_request ) .
+The web server sends the path the visitor asked for in
+.Ql X-Forwarded-Uri ,
+which Caddy sets by itself and nginx with
+.Ql proxy_set_header X-Forwarded-Uri $request_uri .
+The answer:
+.Dq 200
+opens it,
+.Dq 401
+is no session (send the visitor to sign in),
+.Dq 403
+is a session that may not (send them to the subscribe page),
+.Dq 400
+is a path outside the members' directory, a mistake in the web
+server's configuration, and
+.Dq 503
+is signet or the database not answering.
+Anything but 200 opens nothing.
+A path of the directory that is no page's is
+.Dq 200
+when the site has no such file, so the web server answers its own
+404, and
+.Dq 403
+when it has one, or for a name the build does not write (the access
+file): nginx's auth_request takes no other answer.
+.El
+.Ss THE MEMBERS' FILES
+OpenBSD
+.Xr httpd 8
+cannot ask another program before serving a file, so it sends the
+requests for the members' directory to
+.Nm
+over FastCGI, and
+.Nm
+decides as
+.Pa check
+does and serves the file from
+.Cm out :
+a name of letters, digits,
+.Ql \&. ,
+.Ql _
+and
+.Ql -
+only, no part starting with a dot, never outside the site;
+.Pa /
+at the end is
+.Pa index.html .
+Without a session the visitor is sent to the sign-in page, and without
+the level to the subscribe page, each with
+.Ql ?referrer=
+and the page they asked for; a path that is no page's is
+.Dq 404 ,
+and the directory itself,
+.Pa /<dir>
+or
+.Pa /<dir>/ ,
+is sent to the site's front page, which lists the pages.
+A file is sent with its type,
+.Ql Cache-Control: private, max-age=300 ,
+.Ql Vary: Cookie
+and
+.Ql X-Content-Type-Options: nosniff ,
+and an SVG with the sandbox the public uploads get.
+.Sh THE PAGES' API
+JSON, under
+.Pa <service>/api .
+A change is a POST of
+.Ql application/json
+from the site itself: one from another origin is refused with
+.Dq 403 .
+Without a session a change is
+.Dq 401 .
+.Bl -tag -width Ds
+.It GET Pa /api/me
+Who is signed in and as what member, and what a page needs to offer:
+.Bd -literal -offset indent
+{"signed_in": true, "email": "a@example.com",
+ "member": {"name", "level", "state", "since", "mail",
+            "mail_state", "mail_state_at",
+            "license", "license_declined"} | null,
+ "levels": [{"name", "label", "paid"}],
+ "license": {"url", "version"} | null,
+ "addons": [{"name", "label", "settings"}]}
+.Ed
+.Pp
+.Cm member.license
+is whether the member has accepted the license as it is now.
+.Cm member.mail_state
+is
+.Li ok ,
+.Li bounced
+or
+.Li complained
+.Pq Sx BOUNCES ,
+with
+.Cm mail_state_at
+when it is not ok: the page tells the member, and turning mail on again
+clears it.
+.Cm addons
+is
+.Cm addons
+of
+.Pa membership.yaml ,
+for an active member
+.Pq Xr populi 7 , ADD-ONS .
+Without a session it is 200 with
+.Cm signed_in
+false.
+.It POST Pa /api/signup
+Make the signed-in account a member, with
+.Cm name ,
+.Cm level ,
+.Cm license
+and
+.Cm mail
+(true or false).
+.Cm license
+is the version of the license the reader accepts, from
+.Pa /api/me ;
+on a site with a license, any other is
+.Dq 409 .
+An account that is a member already, or asked to be deleted, is
+.Dq 409 .
+.It POST Pa /api/license
+The member's answer to the license:
+.Cm version
+and
+.Cm accept
+(true or false).
+A version that is not the current one is
+.Dq 409 :
+the page was loaded before the license changed.
+Declining closes every level to the member until they accept.
+.It POST Pa /api/mail
+.Cm {"on"} :
+mail when the site publishes, on or off.
+Turned on the first time, the member is given an unsubscribe key, kept
+after.
+.It POST Pa /api/delete
+.Cm {"confirm": true} :
+ask for the account to be deleted.
+From then the member opens nothing and gets no mail, and the log says
+to lock the account in signet, which the administrator does:
+.Nm
+cannot.
+.El
+.Ss The script and the editor
+Answered to anyone: nothing in them is secret.
+.Bl -tag -width Ds
+.It GET Pa <service>/members.js
+The pages' script, which the add-on's
+.Ql populi/head
+template loads on every page
+.Pq Xr populi 7 , THE TEMPLATES .
+.It GET Pa /api/levels
+The Access boxes of the editor's page details
+.Pq Xr scribe-addons 5 , FIELDS :
+.Dl [{"name", "label", "note"}]
+in order, the note saying what a level includes and whether it is
+paid.
+.It POST Pa /api/describe/access , Pa /api/describe/tags
+What the editor shows behind the
+.Sy i
+button of Access and of the tags, for the page as its details are:
+.Dl {"slug", "frontmatter"} \(-> {"text", "error"}
+Of Access, who can read it, or an error naming a level the site does
+not have; of the tags, whether its first publish is mailed
+.Pq Sx MAIL ON PUBLISH .
+.El
+.Ss Unsubscribing
+.Bl -tag -width Ds
+.It GET Pa <service>/unsubscribe?key=...
+The page a mail's link opens: a button.
+Opening a link unsubscribes nobody, since mail scanners open links.
+.It POST Pa <service>/unsubscribe
+The button, with the key as a form field, or a mail program's one
+click
+.Pq RFC 8058 ,
+.Ql List-Unsubscribe=One-Click
+posted to the link with the key in its query.
+No session is needed: the key is the proof.
+.El
+.Sh ADMINISTRATION
+With
+.Cm admin
+set,
+.Pa <service>/admin/
+is a panel for managing the members: the list, with a filter; a
+member's level; adding a member (the address of their account in the
+members' signet, a name and a level); the members who asked to be
+deleted, each marked
+.Dq locked
+once its signet account is locked or deleted, or restored; and removing
+a member's record, which lets the address sign up again.
+Its Mail section lists the latest messages (page, address, sent, to send
+again or failed, and why) and the latest bounces and complaints; a
+member whose address bounced is marked in the list, with
+.Dq Mail works again
+for when they say it does.
+.Pp
+Its users are the editors: a session of the editors' signet whose
+claims hold
+.Li members: admin
+(a string, or a list with it), which the sample claims hook gives from
+a third field
+.Dq admin
+in its roles file
+.Pq Xr scribe-serve 8 .
+Without a session the page sends to
+.Cm admin.login ;
+without the claim it is
+.Dq 403 .
+The editors' signet cookie must reach this path: the panel is on the
+host that cookie is for, as the editor is.
+Every change is logged with who made it.
+.Pp
+Its API, JSON under
+.Pa <service>/admin/api :
+.Bl -tag -width Ds
+.It GET Pa members
+The site's name, the administrator, the levels, and every member:
+address, name, level, state, since, last seen, mail and its state, and
+the license
+.Pq Li accepted , declined , old No for an earlier version, or empty .
+.It GET Pa mail
+The provider, the latest 100 messages
+.Pq Li slug , title , email , state , attempts , provider , error , queued , sent
+and the latest 50 bounces and complaints
+.Pq Li at , email , kind , source , detail .
+.It POST Pa mail-ok
+.Cm email :
+the address works again; mail goes to it when the member has it on,
+and the provider's own lists are cleared.
+.It POST Pa add , level , restore , locked , remove
+Each with the member's
+.Cm email ;
+.Pa add
+with
+.Cm name
+and
+.Cm level
+as well,
+.Pa level
+with
+.Cm level ,
+and
+.Pa remove
+with
+.Cm confirm
+true.
+A change from another origin, or not sent as JSON, is
+.Dq 403 ;
+a member not in the state the change is for is
+.Dq 404 .
+.El
+.Sh MAIL ON PUBLISH
+.Cm mail-publish
+reads the page from a
+.Pa post-publish
+hook's environment
+.Pq Xr scribe-hooks 8 :
+.Ev SCRIBE_SLUG ,
+.Ev SCRIBE_TITLE ,
+.Ev SCRIBE_DESCRIPTION ,
+and
+.Ev SCRIBE_URL ,
+and the page itself, with its
+.Cm access ,
+from the content repository.
+It mails only a page whose type
+.Pa membership.yaml Ns 's
+.Cm mail: types
+names and that has no
+.Cm nomail
+flag
+.Pq Xr populi 7 ;
+with no types, nothing is mailed.
+It mails each member who is active, has mail on, whose address works
+.Pq Sx BOUNCES ,
+has accepted the license as it is now (on a site with one), and whose
+level can read the page: any level for a public page, else one of its
+levels or one that includes one; a page whose levels are none of the
+site's is mailed to nobody.
+On a site without the add-on it mails nobody.
+.Pp
+Each member gets a message of their own, in UTF-8, with the page's
+title as its subject, the description and the address, and a link that
+stops the mail with no sign-in;
+.Ql List-Unsubscribe
+and
+.Ql List-Unsubscribe-Post: List-Unsubscribe=One-Click
+.Pq RFC 8058
+let a mail program offer the same in one click.
+Its
+.Ql Message-ID
+is
+.Ql <token@domain> ,
+the message's token and the sender's domain.
+.Pp
+The messages are queued in the database, one for each member, and the
+publish is known by the page and its published text: a hook run twice
+queues nothing the second time.
+.Cm mail-publish
+sends them through
+.Cm mail.provider
+at once, and
+.Cm serve
+sends what is due every 30 seconds.
+A message the provider could not take for a reason that may pass
+.Po
+.Xr sendmail 8 Ns 's
+exit status 75
+.Pc
+is sent again after 1, 5 and 30 minutes, 2 and 6 hours, and given up
+after a day; one it refused for good is not sent again.
+A member who stops getting mail between the queue and the sending is
+not sent it.
+.Cm mail-publish
+prints how many it queued, sent, left to send again and failed; a
+message that failed is told on the standard error, and the exit status
+is 1.
+.Sh BOUNCES
+An address has a state: it works, or it
+.Em bounced
+(one hard bounce, or three soft ones within 30 days), or its member
+.Em complained
+(reported the mail as spam, taken as unsubscribing).
+Mail goes only to an address that works.
+A member who turns mail on again on their page clears the state.
+.Pp
+With the
+.Cm sendmail
+provider and
+.Cm mail.bounces
+set, each message is sent from
+.Ql local+<token>@domain ,
+its own address, and the mail service hands what comes back to it to
+.Nm
+.Cm bounce ,
+with that address as
+.Fl -rcpt
+and the bounce on the standard input.
+It reads a delivery status notification
+.Pq RFC 3464 ,
+whether in a
+.Ql multipart/report
+or, as OpenSMTPD sends it, a
+.Ql multipart/mixed :
+.Ql Action: failed
+with a 5.x.x status is a hard bounce, a 4.x.x status or a delay a soft
+one, and a notice that the message was delivered or relayed is none.
+A spam complaint
+.Pq RFC 5965 ,
+is a complaint.
+A message that is none of these is counted as a soft bounce.
+The same bounce handed over twice counts once.
+What it did goes to syslog, as
+.Ql populi .
+It exits 0 when the bounce is recorded, and when the address is no
+message's (a bounce is never bounced); 75
+.Pq Dv EX_TEMPFAIL
+when the database cannot be read, so the mail service tries again.
+.Pp
+For OpenBSD's
+.Xr smtpd 8 ,
+.Pa examples/mail/smtpd-bounces.conf
+has the lines: an alias table mapping the address's local part to
+scribe's user (smtpd looks the recipient up before it delivers, without
+the
+.Ql +token ) ,
+an
+.Cm mda
+action running
+.Nm
+.Cm bounce
+with
+.Ql %{rcpt} ,
+and a
+.Cm match
+on the bounce addresses.
+smtpd compiles a
+.Cm regex
+as a basic regular expression, so the pattern avoids
+.Ql {n}
+and
+.Ql \e+ .
+Bounces from another mail server (the relay the mail went through)
+need smtpd to listen on the network and the
+.Cm match
+to be
+.Cm from any ;
+the pattern keeps it from accepting anything else.
+.Ss Checking a domain
+.Pa examples/mail/mail-check
+is a shell script for the administrator, apart from
+.Nm :
+.Ql mail-check [-p sendmail|mailgun] [-s selector] [-i address] [-f from] domain
+reads the DNS of the domain the mail is sent as with
+.Xr dig 1
+and says, one line a check, what is
+.Ql ok ,
+worth a look
+.Pq Ql warn
+or likely to keep mail from arriving
+.Pq Ql FAIL :
+MX, SPF (one record, its
+.Ql all ,
+Mailgun's include or the sending address), DKIM at a selector, DMARC
+of the From domain
+.Pq Fl f ,
+the one receivers apply (its policy and reports; a subdomain's from its
+parent), and whether SPF or DKIM aligns with it, without which DMARC
+fails; for each sending address
+.Pq Fl i ,
+what SPF says of it, as a receiver works it out, and its reverse DNS;
+MTA-STS and TLS-RPT.
+.Pp
+.Cm check ,
+and
+.Cm serve
+when it starts, warn of a
+.Cm mail.from
+whose domain shares no organizational domain with the domain the mail
+is authenticated as
+.Pq Cm mail.mailgun.domain , No or Cm mail.bounces Ns 's :
+where the From domain has a DMARC policy, the mail fails it, and goes
+to spam or is refused.
+A Mailgun sandbox domain with a From address elsewhere is the usual
+case.
+It sends nothing and changes nothing; its exit status is 1 when a
+check failed.
+.Sh MAILGUN
+With
+.Cm mail.provider: mailgun
+each message goes to Mailgun as
+.Nm
+built it, unsubscribe link and headers included
+.Pq Ql POST /v3/<domain>/messages.mime ,
+with tracking off unless
+.Cm tracking
+is set, and its token as the variable
+.Ql scribe-token ,
+which Mailgun gives back in its events.
+Mailgun's own unsubscribe link should stay off on the domain: the
+member's page and the message's link are the ones that count.
+A rate limit, Mailgun failing, or the key refused
+.Pq Dq 401 ,
+which the administrator can fix while the message waits, is a failure
+that may pass; Mailgun's other refusals are for good, among them
+.Dq 403
+for a recipient a sandbox domain is not allowed to send to.
+.Pp
+.Cm serve
+reads Mailgun's event log every
+.Cm poll
+.Pq Ql GET /v3/<domain>/events ,
+from where it last read less half an hour (Mailgun stores some events
+late), keeping each event once: a permanent failure is a hard bounce, a
+complaint and an unsubscribe at Mailgun are a complaint
+.Pq Sx BOUNCES ;
+a temporary failure is Mailgun's to try again.
+A member who turns mail on again is taken off Mailgun's bounces,
+complaints and unsubscribes.
+Mailgun keeps the messages and their events for 3 to 30 days, by plan,
+in the region chosen; the site's privacy page should say that members'
+addresses go to it.
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /etc/populi/populi.yaml
+the configuration
+.It Pa examples/populi.yaml
+a configuration to start from
+.It Pa examples/signet/signet-members.yaml
+a configuration of the members' signet to start from
+.It Pa examples/mail/smtpd-bounces.conf
+the
+.Xr smtpd.conf 5
+lines that hand bounces to
+.Nm
+.Cm bounce
+.It Pa examples/mail/mail-check
+a script that checks a domain's mail records
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr scribe-addons 5 ,
+.Xr scribe-content 5 ,
+.Xr populi 7 ,
+.Xr httpd 8 ,
+.Xr scribe-hooks 8 ,
+.Xr scribe-serve 8 ,
+.Xr sendmail 8
+.Sh CAVEATS
+Payments are not part of this release.

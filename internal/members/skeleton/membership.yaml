@@ -1,0 +1,27 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# The site's membership (populi(7)), read by the member
+# service and, as .Addons.populi, by the templates.  An unknown key is
+# an error.
+#
+# The levels a page's access names.  A level may include others: a
+# page for basic is then readable by its members too.
+levels:
+  - name: basic
+    label: Basic
+#  - name: vip
+#    label: VIP
+#    includes: [basic]
+# Where the member service and the members' signet are on the site's
+# host.  The fields of addon.yaml name the service's address too.
+service: /membership
+signet: /account
+# Whether readers may create an account in the members' signet.
+register: true
+# The page types whose first publish is mailed to the members:
+#mail:
+#  types: [post]
+# Add-ons whose settings the account page shows:
+#addons:
+#  - {name: comments, label: Comments, settings: /comments/api/settings}

@@ -1,0 +1,706 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.\" $OpenBSD: man,populi 7
+.Dd $Mdocdate$
+.Dt POPULI 7
+.Os
+.Sh NAME
+.Nm populi
+.Nd pages for members, and how a site is set up for them
+.Sh DESCRIPTION
+A scribe site can have members: readers who sign in, and who may read
+the pages written for their membership level.
+Members are an add-on
+.Pq Xr scribe-addons 5 :
+a site without the add-on's directory,
+.Pa addons/populi ,
+has none of it.
+A page for members names its levels in its own
+.Cm access
+.Pq Xr scribe-content 5 ;
+the builder writes it into the members' directory, and the web server
+asks the member service who may open it.
+.Pp
+Three programs share the work:
+.Bl -tag -width Ds
+.It signet
+Authenticates: an account, its password, signing in and out, and
+recovering a password.
+Members have a signet of their own, apart from the editors': scribe lets
+every account of the editors' signet use the editor.
+.It Xr populi 8
+The member service: knows the levels, who is a member, at which level,
+and what they have agreed to and asked for (mail, the license), in a
+SQLite database of its own; a member is tied to their signet account by
+its email address.
+The web server asks it whether a session may open a page for members,
+the pages ask it who is signed in, and the editor asks it for the
+levels.
+.It Xr scribe 1
+Builds the site, once: the public pages at its root, the pages for
+members in the members' directory, every page in the lists (a members
+page without its text, and marked), and the add-on's pages, in the
+site's theme.
+.El
+.Sh SETTING UP
+In order; each step names where it is told in full.
+.Bl -enum
+.It
+A signet for the members, apart from the editors': its own accounts,
+cookie
+.Pq Cm cookie_name
+and secret, under
+.Pa /account
+on the site's host
+.Pq Cm base_path ,
+with
+.Cm cookie_samesite : lax ,
+self-registration with email verification, password recovery, and
+mail.
+.Pa examples/signet/signet-members.yaml
+is one to start from.
+Register
+.Xr populi 8
+with it,
+.Ql signet client-add populi ,
+and keep the key it prints in a file only scribe's user can read.
+.It
+The add-on's directory in the content repository:
+.Dl $ populi init /var/www/scribe/content
+writes
+.Pa addons/populi
+.Pq Sx THE ADD-ON .
+Set the levels in its
+.Pa membership.yaml ,
+change what else the site needs, and commit it.
+.It
+The license, if the site has one: written and published in the editor,
+and named in
+.Pa addon.yaml
+.Pq Sx THE PAGES .
+.It
+.Xr populi 8 ,
+running as scribe's user with its own database, in a directory of its
+own that only scribe's user and group may enter
+.Pq Pa db/ , No mode 770 ;
+.Pa examples/populi.yaml
+is its configuration to start from;
+.Ql populi check
+says what is wrong with it, and with the add-on's files.
+.It
+The web server, from
+.Pa Caddyfile-levels ,
+.Pa nginx-levels.conf
+or
+.Pa httpd-levels.conf
+.Pq Sx THE WEB SERVER :
+one rule for the members' directory,
+.Pa /members/ ,
+and
+.Pa /membership/
+and
+.Pa /account/
+on the site's host.
+.It
+The add-on's hooks
+.Pq Sx HOOKS :
+.Pa run-parts
+as
+.Pa hooks/pre-publish
+and
+.Pa hooks/post-publish ,
+and
+.Pa examples/hooks/populi-levels
+and
+.Pa populi-mail
+in their directories, with
+.Ev POPULI_CONFIG
+when the configuration is not
+.Pa /etc/populi/populi.yaml ,
+and
+.Cm mail.from
+in it
+.Pq Sx MAIL .
+.It
+The administration panel: the
+.Cm admin
+section of the configuration, a second client key from the editors'
+signet, and the claim
+.Li members: admin
+for the editors who manage members, a third field
+.Dq admin
+in the sample roles file
+.Pq Sx ADMINISTRATION .
+.It
+Optionally, signet's own pages in the site's name and colours, with
+.Pa examples/signet/signet-theme.sh .
+.El
+.Pp
+A theme of one's own copies the shipped themes' members' pieces
+.Pq Sx THE TEMPLATES ;
+the shipped themes have them.
+.Sh THE ADD-ON
+.Ql populi init
+writes:
+.Bd -literal -offset indent
+addons/populi/
+  addon.yaml        what scribe reads (scribe-addons(5))
+  membership.yaml   the levels, and the rest of the membership
+  pages/*.md        the words of the pages members are sent to
+  templates/*.html  what the themes write of members
+.Ed
+.Pp
+The directory is the site's: change any of it, and commit it.
+.Ql populi init
+writes nothing over a directory that is there.
+.Ss addon.yaml
+.Bd -literal -offset indent
+contract: 1
+restricted:
+  dir: members
+pages:
+  - {role: signin, slug: signin}
+  - {role: signout, slug: signout}
+  - {role: manage, slug: account}
+  - {role: subscribe, slug: subscribe}
+  - {role: license, slug: terms}
+fields:
+  - key: access
+    choices: /membership/api/levels
+    info: /membership/api/describe/access
+  - key: tags
+    info: /membership/api/describe/tags
+data: membership.yaml
+.Ed
+.Pp
+.Xr scribe-addons 5
+describes each key; for members:
+.Bl -tag -width Ds
+.It Cm restricted: dir
+The members' directory: every page for members is written into it,
+.Pa /<dir>/<slug>.html ,
+whatever its levels, so that levels come and go without an address
+changing.
+.It Cm pages
+The pages members are sent to, by role
+.Pq Sx THE PAGES :
+.Cm signin ,
+.Cm signout ,
+.Cm manage
+(the member's own page),
+.Cm subscribe
+(where a reader without a page's level is sent), each needed, and
+.Cm license ,
+the agreement a member accepts, and accepts again each time it changes:
+without one, there is none.
+.It Cm fields
+What the editor's page details ask the member service
+.Pq Sx THE EDITOR .
+Its paths start with the service's address.
+.El
+.Ss membership.yaml
+.Bd -literal -offset indent
+levels:
+  - name: basic
+    label: Basic members
+  - name: vip
+    label: VIP
+    includes: [basic]
+    paid: yes
+service: /membership
+signet: /account
+register: true
+mail:
+  types: [page]
+addons:
+  - name: comments
+    label: Comments
+    settings: /scholia/api/settings
+.Ed
+.Pp
+An unknown key is an error.
+The templates read it too, as
+.Va .Addons.populi .
+.Bl -tag -width Ds
+.It Cm levels
+The levels, in the order the editor offers them; at least one.
+.Cm name
+is what a page's
+.Cm access
+names: lowercase letters, digits and dashes.
+.Cm label
+is what the pages and the editor show, the name when not given.
+.Cm includes
+names the levels whose pages this one gets as well: a member has one
+level, and reads the pages of every level it includes.
+.Cm paid
+says a member pays for the level; not acted on yet.
+.It Cm service
+Where the pages' script finds the member service: a path on the site's
+own host, so a member's session goes with its requests.
+Lowercase letters, digits and dashes between the slashes, and not under
+.Pa /assets ,
+.Pa /tags
+or the members' directory.
+Defaults to
+.Pa /membership .
+.It Cm signet
+Where the members' signet is on the site's host: its
+.Cm base_path .
+The pages send a reader to its
+.Pa /login ,
+.Pa /register
+and
+.Pa /account ,
+and sign out at its
+.Pa /logout .
+The same rules as
+.Cm service ,
+and not the same path.
+Defaults to
+.Pa /account .
+.It Cm register
+Whether readers may create their own account in the members' signet
+(its
+.Cm self_registration ) :
+.Cm true ,
+the default, or
+.Cm false .
+The service cannot ask signet, so it is said here: with
+.Cm false
+neither the theme nor the pages' script offers to create an account.
+Change the words of the sign-in page to say to ask the site's
+administrator for one.
+Becoming a member of the site, once signed in, is open to any account
+either way.
+.It Cm mail
+Which pages the members are mailed about
+.Pq Sx MAIL :
+.Cm types ,
+the page types, by their names in the theme's
+.Pa theme.yaml
+(not the labels the editor shows), whose first publish is mailed.
+Not given, or empty: nothing is mailed.
+.It Cm addons
+The add-ons whose settings a member manages on the
+.Cm manage
+page, a section each, in this order
+.Pq Sx ADD-ONS :
+.Cm name ,
+lowercase letters, digits and dashes;
+.Cm label ,
+the section's heading, the name when not given; and
+.Cm settings ,
+where the add-on answers, a path on the site's host with the rules of
+.Cm service .
+.El
+.Sh PAGES FOR MEMBERS
+A page whose
+.Cm access
+names a level is for members.
+It is written once, at
+.Pa /<dir>/<slug>.html ,
+and listed with every other page: on the front page, the tag pages and
+in the feed, by its title, description and picture, never its text,
+and marked as for members.
+A reader who opens it is sent to sign in, or to the subscribe page
+when their level does not reach it; a member reads it.
+Its first image is public, for the lists; its other files are with it
+in the members' directory.
+The sitemap leaves it out.
+.Pp
+A name that is not a level makes a page nobody can read; the
+.Pa populi-levels
+hook refuses to publish it
+.Pq Sx HOOKS .
+On a site without the add-on, a page with
+.Cm access
+is refused, and stops the build.
+.Sh THE PAGES
+Sign in, sign out, the account and subscribe are written with the
+add-on's words,
+.Pa addons/populi/pages/<slug>.md ,
+until the site publishes a page of the slug: then its title,
+description and text are the site's, and unpublishing or deleting it
+brings the add-on's back.
+The license has no words but the site's: its page must be published,
+and the editor refuses to unpublish or delete it.
+Any of them that is a page of the site must be public.
+The add-on's pages are in no list of pages, the feed, the sitemap or
+the search index; a page of the site is listed as any other.
+.Pp
+The theme's
+.Pa templates/addons/populi.html
+writes all five, whosever the words
+.Pq Xr scribe-addons 5 , PAGES .
+After the text the theme puts the add-on's
+.Ql populi/box :
+links that work without JavaScript, to sign in at signet, to create an
+account (unless
+.Cm register
+is false), to sign out, to change the password, to become a member.
+The members' script, which the service serves at
+.Pa <service>/members.js
+and every page loads
+.Pq Sx THE TEMPLATES ,
+puts in their place what each page is for, from what the member
+service says of the reader:
+.Bl -tag -width Ds
+.It Cm signin
+Signed out: a link to sign in at signet, coming back here, and one to
+create an account (signet mails a link to finish it).
+Signed in and not a member: the form to become one, with a name, a
+level, the license to accept, and mail on or off; then on to the page
+the reader was sent from, or the
+.Cm manage
+page.
+A member is told they are one.
+.It Cm signout
+A button that signs out at signet.
+.It Cm manage
+The member's name, address, level and date; the license, accepted or
+to answer; mail on or off, and whether mail to their address bounced or
+was reported as spam, with a button to have it sent again; links to
+change the password and to sign out; the sections of add-ons; and
+deleting the account, asked twice.
+.It Cm subscribe
+Why the page the reader asked for did not open: not signed in, not a
+member, the license not accepted, or a level that does not include it;
+and what to do.
+.It Cm license
+For a member, buttons to accept or decline it as it is now.
+.El
+.Pp
+A page the reader was sent from comes in its
+.Ql ?referrer= ,
+and is followed only when it is an address of the site itself.
+Without JavaScript a page shows its text and the links, and says the
+rest needs JavaScript.
+When the member service does not answer, the links stay and the page
+says so.
+.Pp
+Signet's own pages (sign in, create an account, the account) can be
+given the site's name and colours with
+.Pa examples/signet/signet-theme.sh ,
+from the installed signet's templates.
+.Sh ADMINISTRATION
+The members are managed in a panel of
+.Xr populi 8 ,
+apart from the editor: their levels, adding one, the accounts that
+asked to be deleted, and removing a record.
+Its users are editors whose session of the editors' signet has the
+claim
+.Li members: admin .
+.Sh ADD-ONS
+An add-on, such as a comment service, works beside the member service
+and builds on what it keeps, rather than keeping members of its own.
+.Bl -tag -width Ds
+.It Who the reader is
+The members' signet says: the add-on registers as a client of it
+.Pq Ql signet client-add
+and asks its
+.Pa /api/v1/validate
+with the reader's cookie.
+A member is the signet account of the same address.
+.It Whether they may read a page
+.Xr populi 8
+says, so the add-on never repeats the levels, the license or the
+member's state: it asks
+.Pa <service>/check
+with the reader's cookie and the page's path in the members' directory
+in
+.Ql X-Forwarded-Uri ,
+as a web server does: 200, 401 or 403.
+A public page is everyone's.
+A page has its
+.Cm id
+.Pq Xr scribe-content 5 ,
+and templates have it as
+.Cm .Page.ID ,
+so what an add-on keeps for a page (its comments) is keyed on it.
+.It The database
+The member database is one SQLite file, shared: an add-on keeps its own
+tables in it, named after it
+.Pq Li comments_threads ,
+and reads the
+.Li members
+table, but only
+.Xr populi 8
+writes that.
+SQLite cannot enforce it; add-ons are trusted to keep it.
+Its columns an add-on may rely on:
+.Li email
+(lowercase, the signet account),
+.Li name ,
+.Li level ,
+.Li state
+.Pq Li active , deleting , deleted ,
+.Li created_at .
+An add-on keys its rows on
+.Li email ,
+which stays the same if a record is removed and the member signs up
+again.
+.It Leaving
+A member who asks to be deleted is
+.Li deleting ,
+then
+.Li deleted
+once the administrator has locked their signet account, or their record
+is removed.
+An add-on that keeps something of theirs clears it, or makes it
+anonymous, when it finds them so.
+.It Settings
+The
+.Cm manage
+page has a section for each add-on in
+.Pa membership.yaml Ns 's
+.Cm addons ,
+for an active member.
+The theme's script asks
+.Ql GET <settings> ,
+with the member's cookie, and the add-on answers JSON:
+.Bd -literal -offset indent
+{"title": "Comments", "note": "How the comments treat you.",
+ "settings": [
+  {"key": "replies", "label": "Mail me replies", "type": "boolean",
+   "value": true},
+  {"key": "order", "label": "Show comments", "type": "choice",
+   "value": "new", "choices": [{"value": "new", "label": "Newest first"},
+                               {"value": "old", "label": "Oldest first"}]},
+  {"key": "signature", "label": "Signature", "type": "text",
+   "value": "Ann", "max": 40}]}
+.Ed
+.Pp
+Each change is
+.Ql POST <settings>
+of JSON,
+.Dl {\(dqkey\(dq: \(dqreplies\(dq, \(dqvalue\(dq: false}
+answered with
+.Ql {"ok": true} ,
+or an error status and
+.Ql {"error": "..."} ,
+which the page shows.
+The web server sends
+.Ar settings
+to the add-on, on the site's host, so the member's cookie reaches it.
+The page writes it all as text, never as HTML.
+An add-on that answers 401, 403 or 404 has nothing for this member, and
+its section is left out; one that cannot be reached is said to be so.
+The add-on refuses a change from another origin, as
+.Xr populi 8
+does.
+.El
+.Sh MAIL
+Only members get mail when the site publishes, and only about a page
+whose type
+.Cm mail: types
+names, the first time it is published: a page republished, or of
+another type, is mailed to nobody, and neither is one with the flag
+.Cm nomail
+.Pq Xr scribe-content 5 .
+In the news theme that comes with scribe, for one, the type the editor
+calls
+.Dq Story
+is named
+.Cm page ,
+so
+.Ql types: [page, feature]
+mails the stories and the features, and not the briefs.
+A member gets it when they turned mail on, their address works (it has
+not bounced), and the page is one their level can read.
+The
+.Pa populi-mail
+hook has
+.Xr populi 8
+send it, one message to each, with a link that stops it without signing
+in, through the system's mail service or a provider
+.Pq Cm mail.provider No in Xr populi 8 .
+The editor's page details say whether publishing a page will mail the
+members.
+.Sh THE EDITOR
+The page details' Access boxes are the levels, as the member service
+answers them
+.Pq Pa <service>/api/levels ;
+behind the
+.Sy i
+button beside them, it says who can read the page, levels included, or
+that a level is not the site's.
+Beside the tags, it says whether the page will be mailed.
+A service that does not answer is said so there; the page can still be
+saved.
+.Sh HOOKS
+Two hooks, in
+.Pa examples/hooks ,
+which the administrator copies into the site behind scribe's
+.Pa examples/hooks/run-parts
+.Pq Xr scribe-hooks 8 :
+.Bd -literal -offset indent
+hooks/pre-publish            run-parts
+hooks/pre-publish.d/50-populi-levels
+hooks/post-publish           run-parts
+hooks/post-publish.d/50-populi-mail
+.Ed
+.Bl -tag -width Ds
+.It Pa populi-levels
+Refuses to publish a page whose
+.Cm access
+names a level the site does not have, saying so in the editor
+.Pq Ql populi hook pre-publish .
+.It Pa populi-mail
+Mails the members about a page when it is first published
+.Pq Ql populi mail-publish ,
+in the background.
+.El
+.Pp
+Each runs
+.Xr populi 8
+from the
+.Ev PATH ,
+or where the packages put it, or
+.Ev POPULI_COMMAND ,
+with
+.Ev POPULI_CONFIG
+as its
+.Fl -config
+when set.
+.Sh THE TEMPLATES
+Every template gets
+.Va .Addons.populi ,
+the contents of
+.Pa membership.yaml ,
+on a site with the add-on; a theme asks
+.Ql {{if .Addons.populi}} .
+The add-on lends the theme three templates, from its
+.Pa templates/ ,
+which a theme writes with the
+.Ic addon
+function, and which write nothing on a site without it:
+.Bl -tag -width Ds
+.It Ql populi/head
+In the
+.Aq head
+of every page: the members' script, told where everything is.
+.It Ql populi/box
+After the text of one of the add-on's pages
+.Pq Sx THE PAGES .
+.It Ql populi/note
+On a page for members, the labels of its levels:
+.Dq For members: Basic members .
+.El
+.Pp
+The account page's address is
+.Ql {{addonurl \(dqpopuli\(dq \(dqmanage\(dq}} ,
+empty without the add-on;
+.Ql {{if .Page.Restricted}}
+asks whether a page is for members.
+A theme replaces one of the add-on's templates with its own,
+.Pa templates/addons/populi/<template>.html
+.Pq Xr scribe-addons 5 , TEMPLATES .
+.Sh THE WEB SERVER
+Scribe does not serve the site.
+The web server serves the public pages to everyone, and a page of the
+members' directory only when
+.Xr populi 8
+says the session may: a reader with no session is sent to sign in, and
+one whose level does not reach the page to the subscribe page.
+Caddy and nginx ask it by forward-auth,
+.Pa <service>/check ;
+OpenBSD
+.Xr httpd 8 ,
+which cannot ask, sends the members' directory to it over FastCGI, and
+it serves the files itself.
+One rule covers every level: which levels a page opens to is the
+build's to say, in the directory's
+.Pa .access.json .
+It also answers the pages under
+.Pa <service> ,
+so the web server sends that path to it too.
+.Pp
+.Pa examples/web-servers
+has one for each:
+.Pa Caddyfile-levels ,
+.Pa nginx-levels.conf
+and
+.Pa httpd-levels.conf
+.Pq Xr scribe-serve 8 .
+Before 0.26.0 the examples asked signet for a
+.Cm tier
+claim; the member service replaces that, and the claims hook that gave
+it.
+Before 0.28.0 they had one rule per level's directory.
+.Sh MOVING A SITE
+Before scribe 0.31.0 membership was
+.Pa site.yaml Ns 's
+.Cm access
+and
+.Cm membership
+sections, which are now an error that says so.
+To move a site: run
+.Ql populi init ;
+copy the levels into
+.Pa membership.yaml Ns 's
+.Cm levels ,
+and
+.Cm service ,
+.Cm signet ,
+.Cm register ,
+.Cm mail
+and
+.Cm addons
+beside them;
+.Cm dir
+becomes
+.Pa addon.yaml Ns 's
+.Cm restricted: dir ,
+and the pages' slugs its
+.Cm pages ;
+remove both sections from
+.Pa site.yaml ;
+replace the
+.Pa post-publish-notify
+hook's mail to the members with the add-on's hooks
+.Pq Sx HOOKS ;
+and commit.
+The member service was
+.Ic scribe-members ,
+part of scribe; it is now
+.Xr populi 8 ,
+packaged on its own.
+Its settings move from
+.Pa /etc/scribe/members.yaml
+to
+.Pa /etc/populi/populi.yaml ,
+unchanged; its database stays where it is.
+The hooks read
+.Ev POPULI_COMMAND
+and
+.Ev POPULI_CONFIG
+in place of
+.Ev MEMBERS_COMMAND
+and
+.Ev MEMBERS_CONFIG .
+.Pp
+A theme of one's own moves its
+.Pa membership.html
+to
+.Pa templates/addons/populi.html
+and uses the add-on's templates
+.Pq Sx THE TEMPLATES ;
+.Va .Membership ,
+.Va .Members ,
+.Va .Subscribe ,
+.Va .Level ,
+.Va .Levels
+and the
+.Ic levels
+function are gone.
+.Sh SEE ALSO
+.Xr scribe 1 ,
+.Xr scribe-addons 5 ,
+.Xr scribe-content 5 ,
+.Xr scribe-themes 5 ,
+.Xr populi 8 ,
+.Xr scribe-hooks 8 ,
+.Xr scribe-serve 8
+.Sh CAVEATS
+Payments are not part of this release.

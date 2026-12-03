@@ -1,0 +1,30 @@
+From: <abuse@isp.example.net>
+To: bounce+0123456789abcdef01234567@mail.example.org
+Subject: FW: Harbour notes
+Date: Fri, 4 Dec 2026 12:00:00 +0000
+Message-ID: <arf1@isp.example.net>
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=feedback-report;
+	boundary="ARF"
+
+--ARF
+Content-Type: text/plain; charset=us-ascii
+
+This is an email abuse report for an email message received from IP
+192.0.2.1 on Fri, 4 Dec 2026 11:59:00 +0000.
+
+--ARF
+Content-Type: message/feedback-report
+
+Feedback-Type: abuse
+User-Agent: SomeGenerator/1.0
+Version: 1
+
+--ARF
+Content-Type: text/rfc822-headers
+
+From: news@mail.example.org
+To: reader@example.net
+Subject: Harbour notes
+
+--ARF--

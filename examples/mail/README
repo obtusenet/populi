@@ -1,0 +1,17 @@
+Copyright (c) 2026 Obtuse Networking LLC
+SPDX-License-Identifier: MIT
+
+mail-check    checks the mail records of the domain the members' mail
+              is sent from (populi(8), MAIL): MX, SPF, DKIM,
+              DMARC, the sending address's reverse DNS, MTA-STS and
+              TLS-RPT.  A shell script for the administrator, run by
+              hand; it reads DNS with dig(1), sends nothing and changes
+              nothing.  The usage is at its top:
+
+                mail-check [-p sendmail|mailgun] [-s selector]...
+                           [-i address]... [-f from-domain]
+                           [-r resolver] [-T] domain
+
+              domain is what the mail is sent as (the Mailgun sending
+              domain); -f the From address's domain, when it differs:
+              it says whether DMARC can pass for it.

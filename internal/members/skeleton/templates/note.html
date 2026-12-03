@@ -1,0 +1,5 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+{{- /* populi/note: on a page for members, the levels it is for, by their
+     labels.  A theme writes it with
+     {{if .Page.Restricted}}{{addon "populi/note" .}}{{end}}. */ -}}
+{{$levels := .Addons.populi.levels}}<p class="members-note">For members{{with .Page.Access}}: {{range $i, $n := .}}{{if $i}}, {{end}}{{$label := $n}}{{range $levels}}{{if eq (printf "%v" .name) $n}}{{with .label}}{{$label = .}}{{end}}{{end}}{{end}}{{$label}}{{end}}{{end}}</p>

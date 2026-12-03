@@ -1,0 +1,31 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# The members' add-on (scribe-addons(5), populi(7)): what it
+# adds to the site, for scribe to read.  Written by populi init;
+# change it to suit the site, and commit it.
+contract: 1
+# The pages for members are written to /members/ of the built site.
+restricted:
+  dir: members
+# The pages for the members, built by scribe in the site's theme
+# (templates/addons/populi.html).  The words are pages/<slug>.md here,
+# unless the site publishes a page of the same slug.  A site with an
+# agreement its members accept adds the page it is on, which the site
+# writes and publishes:
+#   - {role: license, slug: license}
+pages:
+  - {role: signin, slug: signin}
+  - {role: signout, slug: signout}
+  - {role: manage, slug: account}
+  - {role: subscribe, slug: subscribe}
+# What the editor's page details ask the member service: the levels for
+# the Access boxes, and what to say of a page's access and its mail.
+fields:
+  - key: access
+    choices: /membership/api/levels
+    info: /membership/api/describe/access
+  - key: tags
+    info: /membership/api/describe/tags
+# The templates' .Addons.populi.
+data: membership.yaml

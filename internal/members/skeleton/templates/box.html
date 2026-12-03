@@ -1,0 +1,15 @@
+{{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
+{{- /* populi/box: after the text of one of the add-on's pages, what the
+     reader can do there.  Its links work without JavaScript; the
+     members' script puts in their place what the reader can do, signed
+     in or not, a member or not.  The license page has no links:
+     answering it needs the script.  A theme writes it in
+     templates/addons/populi.html with {{addon "populi/box" .}}. */ -}}
+{{with .Addon}}{{$signet := or .Data.signet "/account"}}<div class="membership" id="membership"{{if eq .Role "license"}} hidden{{end}}>
+{{- if eq .Role "signin"}}<p class="membership-actions"><a href="{{$signet}}/login?referrer={{addonurl "populi" "signin"}}">Sign in</a>{{if ne (printf "%v" .Data.register) "false"}} <a href="{{$signet}}/register">Create an account</a>{{end}}</p>
+{{- else if eq .Role "signout"}}<p class="membership-actions"><a href="{{$signet}}/logout">Sign out</a></p>
+{{- else if eq .Role "manage"}}<p class="membership-actions"><a href="{{$signet}}/login?referrer={{addonurl "populi" "signin"}}">Sign in</a> <a href="{{$signet}}/account">Change your password</a> <a href="{{addonurl "populi" "signout"}}">Sign out</a></p>
+{{- else if eq .Role "subscribe"}}<p class="membership-actions"><a href="{{$signet}}/login?referrer={{addonurl "populi" "signin"}}">Sign in</a> <a href="{{addonurl "populi" "signin"}}">Become a member</a></p>
+{{- end}}</div>
+<noscript><p class="membership-noscript">The rest of this page needs JavaScript.</p></noscript>
+{{end}}

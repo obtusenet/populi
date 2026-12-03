@@ -1,0 +1,26 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# populi-levels: refuse to publish a page whose access names a level
+# the site does not have (populi(7)), which nobody could
+# read.  A pre-publish hook (scribe-hooks(8)), for hooks/pre-publish.d/
+# behind run-parts:
+#
+#   cp populi-levels hooks/pre-publish.d/50-populi-levels
+#
+# It runs populi hook pre-publish, from the PATH or where the
+# packages put it, or POPULI_COMMAND; POPULI_CONFIG is its --config
+# when set.  What it says is what the editor shows.
+
+set -u
+[ -n "${SCRIBE_ACCESS:-}" ] || exit 0
+if [ -z "${POPULI_COMMAND:-}" ]; then
+	POPULI_COMMAND=populi
+	if ! command -v populi >/dev/null 2>&1; then
+		for p in /usr/local/sbin/populi /usr/local/bin/populi /usr/sbin/populi /usr/bin/populi; do
+			[ -x "$p" ] && { POPULI_COMMAND=$p; break; }
+		done
+	fi
+fi
+exec "$POPULI_COMMAND" hook pre-publish ${POPULI_CONFIG:+--config "$POPULI_CONFIG"}

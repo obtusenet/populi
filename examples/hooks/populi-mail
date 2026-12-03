@@ -1,0 +1,38 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# populi-mail: mail the members about a page when it is first published
+# (populi(7), MAIL): those who turned mail on and whose level
+# can read it, and only for a page whose type membership.yaml's mail: types
+# names.  A post-publish hook (scribe-hooks(8)), for
+# hooks/post-publish.d/ behind run-parts:
+#
+#   cp populi-mail hooks/post-publish.d/50-populi-mail
+#
+# It runs populi mail-publish, from the PATH or where the
+# packages put it, or POPULI_COMMAND, with POPULI_CONFIG as its
+# --config when set, in the background, so a long list does not hold
+# the publish up; what it says goes to syslog.  Set ON_REPUBLISH=yes to
+# mail every publish, not only the first; a publish is never mailed
+# twice.
+
+set -u
+if [ "${SCRIBE_WAS:-}" != draft ] && [ "${ON_REPUBLISH:-no}" != yes ]; then
+	exit 0
+fi
+if [ -z "${POPULI_COMMAND:-}" ]; then
+	POPULI_COMMAND=populi
+	if ! command -v populi >/dev/null 2>&1; then
+		for p in /usr/local/sbin/populi /usr/local/bin/populi /usr/sbin/populi /usr/bin/populi; do
+			[ -x "$p" ] && { POPULI_COMMAND=$p; break; }
+		done
+	fi
+fi
+echo "populi-mail: populi mails the members about $SCRIBE_SLUG"
+(
+	"$POPULI_COMMAND" mail-publish ${POPULI_CONFIG:+--config "$POPULI_CONFIG"} 2>&1 |
+		logger -t populi
+	# Detached: scribe waits for the hook's output to close.
+) </dev/null >/dev/null 2>&1 &
+exit 0

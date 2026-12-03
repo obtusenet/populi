@@ -1,0 +1,529 @@
+#!/bin/sh
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# mail-check: check a domain's mail records, so that the members' mail
+# (populi(8), MAIL) has its best chance of arriving.  For the
+# administrator, by hand; it changes nothing.
+#
+#   mail-check [-p sendmail|mailgun] [-s selector]... [-i address]...
+#              [-f from-domain] [-r resolver] [-T] domain
+#
+#   domain    the domain the mail is sent as: the envelope sender's and
+#             the signing domain's (populi.yaml mail.bounces, else
+#             mail.from), or the sending domain at Mailgun
+#   -f        the domain of the From address (mail.from), when it is not
+#             domain: its DMARC policy is the one receivers apply, and
+#             whether SPF or DKIM aligns with it is checked
+#   -p        the provider (populi.yaml mail.provider): sendmail, the
+#             default, or mailgun
+#   -s        a DKIM selector to look for (more than one may be given);
+#             none: the usual ones are tried
+#   -i        an address the mail leaves from, IPv4 or IPv6, or a host
+#             name, whose addresses are taken (more than one may be
+#             given): SPF is evaluated for it as a receiver would, and its
+#             reverse DNS is checked
+#   -r        the DNS server to ask, in place of the system's
+#   -T        Mailgun's open and click tracking is on: its CNAME is
+#             checked
+#
+# Each check prints a line: "ok", "warn" (worth a look; mail may still
+# go), "FAIL" (mail is likely to be refused or marked as spam) or
+# "note".  The exit status is 1 when a check failed, 2 when the script
+# could not run, and 0 otherwise.
+#
+# What it checks: MX (where bounces and replies go); SPF (one record,
+# its "all", the provider's include, and for each -i address what the
+# record says of it, following include:, redirect=, a, mx, ip4: and
+# ip6: as RFC 7208 has it, within its 10 lookups); DKIM (a key at a
+# selector); DMARC of the From domain (a policy, where reports go; a
+# subdomain's from its parent) and whether SPF or DKIM aligns with it;
+# each -i address's reverse DNS, and that it points
+# back; MTA-STS and TLS-RPT (warnings only).  It reads DNS with dig(1)
+# and sends no mail.  SPF macros (%{...}), "exists" with one, and "ptr"
+# are not evaluated: it says so when it meets one.
+
+set -u
+
+provider=sendmail
+from=
+selectors=
+sources=
+resolver=
+tracking=no
+fails=0
+warns=0
+
+usage() {
+	echo "usage: mail-check [-p sendmail|mailgun] [-s selector]... [-i address]... [-f from-domain] [-r resolver] [-T] domain" >&2
+	exit 2
+}
+
+while getopts p:s:i:f:r:T opt; do
+	case $opt in
+	p) provider=$OPTARG ;;
+	f) from=$OPTARG ;;
+	s) selectors="$selectors $OPTARG" ;;
+	i) sources="$sources $OPTARG" ;;
+	r) resolver=$OPTARG ;;
+	T) tracking=yes ;;
+	*) usage ;;
+	esac
+done
+shift $((OPTIND - 1))
+[ $# -eq 1 ] || usage
+domain=$(echo "$1" | tr 'A-Z' 'a-z')
+case $provider in sendmail | mailgun) ;; *) usage ;; esac
+case $domain in *[!a-z0-9.-]* | "" | .* | *..*) echo "mail-check: $1 is not a domain" >&2; exit 2 ;; esac
+from=$(echo "${from:-$domain}" | tr 'A-Z' 'a-z')
+case $from in *[!a-z0-9.-]* | "" | .* | *..*) echo "mail-check: -f $from is not a domain" >&2; exit 2 ;; esac
+
+DIG=${DIG:-dig}
+if ! command -v "$DIG" >/dev/null 2>&1; then
+	echo "mail-check: dig(1) is needed (BIND's dig; OpenBSD has it in the base system)" >&2
+	exit 2
+fi
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/mail-check.XXXXXXXX") || exit 2
+trap 'rm -rf "$tmp"' EXIT
+# SPF terms must not be taken as file names.
+set -f
+
+ok() { echo "ok    $*"; }
+note() { echo "note  $*"; }
+warn() { echo "warn  $*"; warns=$((warns + 1)); }
+fail() { echo "FAIL  $*"; fails=$((fails + 1)); }
+
+# q type name: the answers, one a line, TXT strings joined.
+q() {
+	if [ -n "$resolver" ]; then
+		"$DIG" +short +time=5 +tries=2 "@$resolver" "$1" "$2" 2>/dev/null
+	else
+		"$DIG" +short +time=5 +tries=2 "$1" "$2" 2>/dev/null
+	fi | sed -e '/^;;/d' -e 's/" "//g' -e 's/^"//' -e 's/"$//'
+}
+
+# addrs name: its IPv4 and IPv6 addresses.
+addrs() { (q A "$1"; q AAAA "$1") | grep -E '^[0-9a-fA-F:.]+$'; }
+
+isaddr() {
+	case $1 in
+	*:*) return 0 ;;
+	*) echo "$1" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' ;;
+	esac
+}
+
+# A private address is not what receivers see: the mail leaves through
+# a relay, whose public address is the one to check.
+isprivate() {
+	case $1 in
+	10.* | 127.* | 192.168.* | 169.254.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | \
+	100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].* | \
+	[fF][cCdD]*:* | [fF][eE]80:* | ::1) return 0 ;;
+	esac
+	return 1
+}
+
+# inrange addr net len: whether addr is in net/len (both IPv4 or both
+# IPv6; len empty: the whole address).
+inrange() {
+	awk -v a="$1" -v n="$2" -v l="$3" '
+	function v4(s,   p, i, x) {
+		if (split(s, p, ".") != 4) return -1
+		x = 0
+		for (i = 1; i <= 4; i++) {
+			if (p[i] !~ /^[0-9]+$/ || p[i] > 255) return -1
+			x = x * 256 + p[i]
+		}
+		return x
+	}
+	function hexv(c) { return index("0123456789abcdef", tolower(c)) - 1 }
+	# v6: the address as 32 hex digits, "" when it is not one.
+	function v6(s,   halves, head, tail, h, t, nh, nt, i, out, g, miss) {
+		if (s ~ /[^0-9a-fA-F:]/) return ""
+		nh = split(s, halves, "::")
+		if (nh > 2) return ""
+		nh = (halves[1] == "") ? 0 : split(halves[1], h, ":")
+		nt = 0
+		if (s ~ /::/) nt = (halves[2] == "") ? 0 : split(halves[2], t, ":")
+		miss = 8 - nh - nt
+		if (s !~ /::/ && nh != 8 || miss < 0) return ""
+		out = ""
+		for (i = 1; i <= nh; i++) out = out pad(h[i])
+		for (i = 1; i <= miss && s ~ /::/; i++) out = out "0000"
+		for (i = 1; i <= nt; i++) out = out pad(t[i])
+		return (length(out) == 32) ? tolower(out) : ""
+	}
+	function pad(g) { return (length(g) > 4) ? "xxxxx" : substr("0000", 1, 4 - length(g)) g }
+	BEGIN {
+		if (a ~ /:/ && n ~ /:/) {
+			x = v6(a); y = v6(n)
+			if (x == "" || y == "") exit 1
+			if (l == "") l = 128
+			if (l !~ /^[0-9]+$/ || l > 128) exit 1
+			full = int(l / 4); rest = l % 4
+			if (substr(x, 1, full) != substr(y, 1, full)) exit 1
+			if (rest == 0) exit 0
+			d = 2 ^ (4 - rest)
+			exit (int(hexv(substr(x, full + 1, 1)) / d) == int(hexv(substr(y, full + 1, 1)) / d)) ? 0 : 1
+		}
+		if (a ~ /:/ || n ~ /:/) exit 1
+		x = v4(a); y = v4(n)
+		if (x < 0 || y < 0) exit 1
+		if (l == "") l = 32
+		if (l !~ /^[0-9]+$/ || l > 32) exit 1
+		d = 2 ^ (32 - l)
+		exit (int(x / d) == int(y / d)) ? 0 : 1
+	}'
+}
+
+# lookup: count a DNS lookup of the evaluation; false past 10 (RFC 7208
+# 4.6.4: the receiver gives up with a permerror).
+lookup() {
+	n=$(($(cat "$tmp/lookups") + 1))
+	echo "$n" > "$tmp/lookups"
+	[ "$n" -le 10 ]
+}
+
+# spf ip domain depth: what domain's SPF record says of ip, as
+# "result what", result one of pass fail softfail neutral none
+# permerror.  Each call runs in a subshell of its caller ($(...)), so
+# its variables are its own; the lookups are counted in a file.
+spf() {
+	_ip=$1 _dom=$2 _depth=$3
+	if [ "$_depth" -gt 10 ]; then
+		echo "permerror includes nested too deep at $_dom"
+		return
+	fi
+	_rec=$(q TXT "$_dom" | grep -Ei '^v=spf1( |$)')
+	_n=$(printf '%s' "$_rec" | grep -c . || true)
+	if [ "$_n" -eq 0 ]; then
+		echo "none no SPF record at $_dom"
+		return
+	elif [ "$_n" -gt 1 ]; then
+		echo "permerror $_n SPF records at $_dom"
+		return
+	fi
+	_redirect=
+	for _t in $_rec; do
+		_shown=$_t
+		_qual=+
+		case $_t in
+		[-+~?]*) _qual=$(echo "$_t" | cut -c1); _t=$(echo "$_t" | cut -c2-) ;;
+		esac
+		_mech=$(echo "$_t" | sed 's/[:=/].*//' | tr 'A-Z' 'a-z')
+		_arg=$(echo "$_t" | sed -n 's/^[^:=]*[:=]//p')
+		_cidr4='' _cidr6=''
+		case $_mech in
+		a | mx)
+			# a[:domain][/len4][//len6]: ":host/24//64" after the name.
+			_body=$(echo "$_t" | sed 's/^[A-Za-z]*//')
+			_cidr6=$(echo "$_body" | sed -n 's#.*//\([0-9]*\)$#\1#p')
+			_b4=$(echo "$_body" | sed 's#//.*##')
+			_cidr4=$(echo "$_b4" | sed -n 's#^[^/]*/\([0-9]*\)$#\1#p')
+			_arg=$(echo "$_b4" | sed -n 's#^:\([^/]*\).*#\1#p')
+			;;
+		esac
+		case $_arg in *%*)
+			echo "$_t in $_dom has a macro" >> "$tmp/unknown"
+			continue ;;
+		esac
+		_match=no
+		case $_mech in
+		v | v=spf1) continue ;;
+		redirect) _redirect=$_arg; continue ;;
+		exp) continue ;;
+		all) _match=yes ;;
+		ip4 | ip6)
+			_net=${_arg%%/*}
+			_len=
+			case $_arg in */*) _len=${_arg#*/} ;; esac
+			inrange "$_ip" "$_net" "$_len" && _match=yes
+			;;
+		a)
+			lookup || { echo "permerror more than 10 DNS lookups (at $_t in $_dom)"; return; }
+			_host=${_arg:-$_dom}
+			for _x in $(addrs "$_host"); do
+				case $_x in *:*) _len=$_cidr6 ;; *) _len=$_cidr4 ;; esac
+				inrange "$_ip" "$_x" "$_len" && { _match=yes; break; }
+			done
+			;;
+		mx)
+			lookup || { echo "permerror more than 10 DNS lookups (at $_t in $_dom)"; return; }
+			_host=${_arg:-$_dom}
+			for _m in $(q MX "$_host" | awk '{print $2}' | sed 's/\.$//' | head -10); do
+				for _x in $(addrs "$_m"); do
+					case $_x in *:*) _len=$_cidr6 ;; *) _len=$_cidr4 ;; esac
+					inrange "$_ip" "$_x" "$_len" && { _match=yes; break 2; }
+				done
+			done
+			;;
+		include)
+			lookup || { echo "permerror more than 10 DNS lookups (at include:$_arg in $_dom)"; return; }
+			_r=$(spf "$_ip" "$_arg" $((_depth + 1)))
+			case $_r in
+			pass*) _match=yes; _shown="$_shown (${_r#pass })" ;;
+			fail* | softfail* | neutral*) ;;
+			none*) echo "permerror include:$_arg in $_dom: ${_r#none }"; return ;;
+			*) echo "$_r"; return ;;
+			esac
+			;;
+		exists)
+			lookup || { echo "permerror more than 10 DNS lookups (at $_t in $_dom)"; return; }
+			[ -n "$(q A "$_arg")" ] && _match=yes
+			;;
+		ptr)
+			lookup || { echo "permerror more than 10 DNS lookups (at $_t in $_dom)"; return; }
+			echo "ptr in $_dom (not evaluated; RFC 7208 says not to use it)" >> "$tmp/unknown"
+			;;
+		*)
+			case $_t in
+			*=*) continue ;;  # a modifier it does not know: ignored
+			esac
+			echo "permerror an unknown mechanism $_t in $_dom"
+			return
+			;;
+		esac
+		if [ "$_match" = yes ]; then
+			# Quoted: an unquoted ~ in a pattern is the home directory.
+			case $_qual in
+			'+') echo "pass $_shown in $_dom" ;;
+			'-') echo "fail $_shown in $_dom" ;;
+			'~') echo "softfail $_shown in $_dom" ;;
+			'?') echo "neutral $_shown in $_dom" ;;
+			esac
+			return
+		fi
+	done
+	if [ -n "$_redirect" ]; then
+		lookup || { echo "permerror more than 10 DNS lookups (at redirect=$_redirect in $_dom)"; return; }
+		_r=$(spf "$_ip" "$_redirect" $((_depth + 1)))
+		case $_r in
+		none*) echo "permerror redirect=$_redirect in $_dom: ${_r#none }" ;;
+		*) echo "$_r" ;;
+		esac
+		return
+	fi
+	echo "neutral nothing in $_dom matched it (no all)"
+}
+
+if [ "$from" = "$domain" ]; then
+	echo "mail-check: $domain (provider $provider)"
+else
+	echo "mail-check: $domain, From $from (provider $provider)"
+fi
+
+# The addresses the mail leaves from: -i, a name taken as its addresses.
+ips=
+for s in $sources; do
+	if isaddr "$s"; then
+		ips="$ips $s"
+	else
+		a=$(addrs "$s" | tr '\n' ' ')
+		if [ -z "$a" ]; then
+			fail "address: $s has no address"
+		else
+			note "address: $s is $a"
+			ips="$ips $a"
+		fi
+	fi
+done
+
+# --- MX ----------------------------------------------------------------
+mx=$(q MX "$domain" | awk '{print $2}' | sed 's/\.$//')
+if [ -n "$mx" ]; then
+	ok "MX: $(echo "$mx" | tr "\n" " ")"
+elif [ -n "$(q A "$domain")$(q AAAA "$domain")" ]; then
+	warn "MX: none; mail to $domain goes to its own address (bounces and replies must reach it)"
+else
+	fail "MX: none, and no address: mail to $domain, bounces included, cannot be delivered"
+fi
+
+# --- SPF ---------------------------------------------------------------
+spfrec=$(q TXT "$domain" | grep -Ei '^v=spf1( |$)')
+nspf=$(printf '%s' "$spfrec" | grep -c . || true)
+if [ "$nspf" -eq 0 ]; then
+	fail "SPF: no v=spf1 record for $domain"
+elif [ "$nspf" -gt 1 ]; then
+	fail "SPF: $nspf v=spf1 records; there must be one (receivers treat several as an error)"
+else
+	ok "SPF: $spfrec"
+	case " $spfrec " in
+	*" +all "* | *" all "*) fail "SPF: +all lets anyone send as $domain" ;;
+	*" -all "*) ok "SPF: -all (anything else is refused)" ;;
+	*" ~all "*) ok "SPF: ~all (anything else is suspect)" ;;
+	*" ?all "*) warn "SPF: ?all says nothing about other senders" ;;
+	*" redirect="*) ok "SPF: redirect, policy elsewhere" ;;
+	*) warn "SPF: no all at the end: other senders are neither refused nor suspect" ;;
+	esac
+	if [ "$provider" = mailgun ]; then
+		case " $spfrec " in
+		*" include:mailgun.org "* | *" include:eu.mailgun.org "*) ok "SPF: includes Mailgun" ;;
+		*) fail "SPF: no include:mailgun.org (include:eu.mailgun.org for the EU region)" ;;
+		esac
+	fi
+fi
+
+# What the record says of each address, as a receiver would work it out.
+for ip in $ips; do
+	if isprivate "$ip"; then
+		warn "SPF: $ip is a private address; check the relay's public address (-i)"
+		continue
+	fi
+	echo 0 > "$tmp/lookups"
+	: > "$tmp/unknown"
+	r=$(spf "$ip" "$domain" 0)
+	what=${r#* }
+	case $r in
+	pass*) ok "SPF: $ip passes ($what)" ;;
+	softfail*) fail "SPF: $ip softfails ($what): receivers take its mail as suspect" ;;
+	fail*) fail "SPF: $ip fails ($what): receivers refuse its mail" ;;
+	neutral*) warn "SPF: $ip is neutral ($what): the record says nothing of it" ;;
+	none*) fail "SPF: $ip: $what" ;;
+	*) fail "SPF: $ip: a permanent error, receivers count it as no SPF: $what" ;;
+	esac
+	note "SPF: $(cat "$tmp/lookups") of the 10 DNS lookups used for $ip"
+	while read -r u; do
+		warn "SPF: not evaluated: $u; the answer above may be wrong"
+	done < "$tmp/unknown"
+done
+
+# --- DKIM --------------------------------------------------------------
+tried=$selectors
+[ -n "$tried" ] || tried="default mail dkim k1 k2 s1 s2 smtp mx mg krs pic selector1 selector2 google"
+found=
+for s in $tried; do
+	key=$(q TXT "$s._domainkey.$domain" | tr -d ' ')
+	case $key in
+	*p=* )
+		case $key in
+		*"p=;"* | *"p=") warn "DKIM: $s._domainkey.$domain has an empty key (revoked)" ;;
+		*) ok "DKIM: a key at $s._domainkey.$domain"; found=yes ;;
+		esac
+		;;
+	"") [ -n "$selectors" ] && fail "DKIM: no key at $s._domainkey.$domain" ;;
+	*) warn "DKIM: $s._domainkey.$domain is not a DKIM key" ;;
+	esac
+done
+if [ -z "$found" ] && [ -z "$selectors" ]; then
+	warn "DKIM: no key at the usual selectors; give the one the mail is signed with (-s)"
+fi
+
+# --- DMARC -------------------------------------------------------------
+# The policy is the From domain's.  A domain with no record of its own
+# is under its organizational domain's (RFC 7489 6.6.3): its sp=, else
+# its p=.  The organizational domain is taken as the last two labels,
+# which is right for most domains (not for, say, example.co.uk).
+tag() { echo "$1" | tr -d ' ' | tr ';' '\n' | sed -n "s/^$2=//p" | tr 'A-Z' 'a-z'; }
+orgof() { echo "$1" | awk -F. 'NF > 2 {print $(NF-1) "." $NF; next} {print}'; }
+dmarc=$(q TXT "_dmarc.$from" | grep -i '^v=DMARC1')
+dmarcat=$from
+psub=
+org=$(orgof "$from")
+[ "$org" = "$from" ] && org=
+if [ -z "$dmarc" ] && [ -n "$org" ]; then
+	dmarc=$(q TXT "_dmarc.$org" | grep -i '^v=DMARC1')
+	dmarcat=$org
+	psub=$(tag "$dmarc" sp)
+fi
+p=
+if [ -z "$dmarc" ]; then
+	fail "DMARC: no v=DMARC1 record at _dmarc.$from${org:+ or _dmarc.$org}"
+else
+	if [ "$dmarcat" = "$from" ]; then
+		ok "DMARC: $dmarc"
+	else
+		ok "DMARC: $from has none of its own; $org's applies: $dmarc"
+	fi
+	p=$psub
+	[ -n "$p" ] || p=$(tag "$dmarc" p)
+	case $p in
+	reject | quarantine) ok "DMARC: policy $p" ;;
+	none) warn "DMARC: policy none: mail failing SPF and DKIM is still delivered" ;;
+	*) fail "DMARC: no p= policy" ;;
+	esac
+	case $dmarc in
+	*rua=*) ok "DMARC: aggregate reports go to $(tag "$dmarc" rua)" ;;
+	*) warn "DMARC: no rua=: no reports of who sends as $from" ;;
+	esac
+fi
+
+# --- alignment -----------------------------------------------------------
+# DMARC passes a message only when SPF passes for a domain aligned with
+# the From domain (the envelope sender's: here domain) or DKIM does (the
+# signing domain d=: here domain, where it has a key).  Strict (s) is the
+# same domain; relaxed (r, the default) the same organizational domain.
+aligned() { # mode a b
+	if [ "$1" = s ]; then [ "$2" = "$3" ]; else [ "$(orgof "$2")" = "$(orgof "$3")" ]; fi
+}
+if [ -n "$dmarc" ]; then
+	aspf=$(tag "$dmarc" aspf); aspf=${aspf:-r}
+	adkim=$(tag "$dmarc" adkim); adkim=${adkim:-r}
+	spfok=no dkimok=no
+	if [ "$nspf" -eq 1 ] && aligned "$aspf" "$domain" "$from"; then spfok=yes; fi
+	if [ -n "$found" ] && aligned "$adkim" "$domain" "$from"; then dkimok=yes; fi
+	[ "$aspf" = s ] && note "DMARC: strict SPF alignment (aspf=s): SPF counts only when the envelope sender's domain is the From domain itself"
+	[ "$adkim" = s ] && note "DMARC: strict DKIM alignment (adkim=s): the signing domain (d=) must be the From domain itself"
+	if [ "$spfok" = yes ] || [ "$dkimok" = yes ]; then
+		why=
+		[ "$spfok" = yes ] && why="SPF for $domain"
+		[ "$dkimok" = yes ] && why="${why:+$why and }DKIM d=$domain"
+		verb=aligns
+		[ "$spfok" = yes ] && [ "$dkimok" = yes ] && verb=align
+		ok "alignment: $why $verb with the From domain $from, so DMARC can pass"
+	else
+		msg="alignment: neither SPF for $domain nor DKIM d=$domain aligns with the From domain $from (aspf=$aspf, adkim=$adkim)"
+		[ -z "$found" ] && msg="$msg; no DKIM key was found at $domain"
+		case $p in
+		reject) fail "$msg: DMARC fails, and receivers refuse the mail" ;;
+		quarantine) fail "$msg: DMARC fails, and receivers put the mail in spam" ;;
+		*) warn "$msg: DMARC fails, though the policy asks nothing of receivers" ;;
+		esac
+		[ "$from" != "$domain" ] && note "alignment: send from an address at $domain, or make the sending domain one under $(orgof "$from")"
+	fi
+fi
+
+# --- the sending addresses ----------------------------------------------
+for ip in $ips; do
+	if isprivate "$ip"; then
+		warn "rDNS: $ip is a private address: receivers see the relay the mail leaves through; check its public address (-i)"
+		continue
+	fi
+	# dig -x makes the reverse name of an IPv4 or IPv6 address.
+	ptr=$("$DIG" +short +time=5 +tries=2 ${resolver:+"@$resolver"} -x "$ip" 2>/dev/null | sed -n '1s/\.$//p')
+	if [ -z "$ptr" ]; then
+		fail "rDNS: $ip has no PTR record: many receivers refuse mail from it"
+	elif addrs "$ptr" | grep -qx -F "$ip"; then
+		ok "rDNS: $ip is $ptr, which points back"
+	else
+		fail "rDNS: $ip is $ptr, but $ptr does not point back to $ip"
+	fi
+done
+if [ -z "$sources" ] && [ "$provider" = sendmail ]; then
+	warn "rDNS and SPF for the sender: not checked; give the address the mail leaves from (-i)"
+fi
+
+# --- TLS reporting and policy -------------------------------------------
+if q TXT "_mta-sts.$domain" | grep -qi '^v=STSv1'; then
+	ok "MTA-STS: published"
+else
+	warn "MTA-STS: none (optional: makes senders insist on TLS to $domain)"
+fi
+if q TXT "_smtp._tls.$domain" | grep -qi '^v=TLSRPTv1'; then
+	ok "TLS-RPT: published"
+else
+	warn "TLS-RPT: none (optional: reports of TLS failures to $domain)"
+fi
+
+# --- Mailgun's tracking --------------------------------------------------
+if [ "$provider" = mailgun ] && [ "$tracking" = yes ]; then
+	cname=$(q CNAME "email.$domain" | sed 's/\.$//')
+	case $cname in
+	mailgun.org | eu.mailgun.org) ok "tracking: email.$domain is $cname" ;;
+	"") fail "tracking: no CNAME at email.$domain (mailgun.org, or eu.mailgun.org)" ;;
+	*) fail "tracking: email.$domain is $cname, not mailgun.org" ;;
+	esac
+fi
+
+echo "mail-check: $fails failed, $warns to look at"
+[ "$fails" -eq 0 ]

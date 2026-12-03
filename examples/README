@@ -1,0 +1,49 @@
+Copyright (c) 2026 Obtuse Networking LLC
+SPDX-License-Identifier: MIT
+
+Examples for a site with members (populi(7)).  The add-on's directory
+in the content repository, addons/populi, is written by
+
+  populi init /var/www/scribe/content
+
+and is the site's to change and commit: its membership.yaml holds the
+levels, its addon.yaml the members' directory and the pages members
+are sent to, its pages/ the words of those pages, its templates/ what
+the themes write of members.
+
+populi.yaml   populi(8)'s configuration, to copy to
+              /etc/populi/populi.yaml and adapt.
+
+hooks/        the add-on's hooks, to copy into the content repository
+              behind scribe's run-parts (scribe-hooks(8)):
+                populi-levels  hooks/pre-publish.d/50-populi-levels:
+                               refuses a page for a level the site
+                               does not have
+                populi-mail    hooks/post-publish.d/50-populi-mail:
+                               mails the members about a page first
+                               published
+
+pages/license.md
+              a license to start from: the agreement a member accepts.
+              The site writes and publishes its own, and names it in
+              addon.yaml's pages as {role: license, slug: license}.
+
+web-servers/  Caddy, nginx and OpenBSD httpd, guarding the members'
+              directory with populi (populi(7), THE WEB SERVER).
+
+signet/       signet-members.yaml, a configuration of the members'
+              signet; signet-theme.sh, signet's pages in the site's
+              name and colours.
+
+mail/         smtpd-bounces.conf, the smtpd.conf(5) lines that hand
+              bounces to populi bounce (populi(8), BOUNCES);
+              mail-check, which checks the sending domain's records.
+
+apps/         members.yaml and members.svg: the admin panel in
+              scribe's apps bar (scribe-serve(8), APPS), for the
+              editors with the claim members: admin.
+
+The theme's templates/addons/populi.html writes the add-on's pages,
+with links to signet after each page's text that work without
+JavaScript; the member service's script, members.js, which every page
+loads, puts in their place what the page is for.

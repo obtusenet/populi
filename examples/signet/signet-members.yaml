@@ -1,0 +1,61 @@
+# Copyright (c) 2026 Obtuse Networking LLC
+# SPDX-License-Identifier: MIT
+#
+# The members' signet (populi(7)): a signet of its own for
+# the site's members, apart from the editors' (scribe lets every account
+# of the editors' signet use the editor), with its own accounts,
+# database, cookie and secret.  Signet 0.16.0 or later
+# (signet-config.yaml(5) has every key).
+#
+# It is under /account on the site's host (base_path; signet in
+# the members' add-on's membership.yaml), which the web server sends to it.  populi
+# asks its /account/api/v1/validate as a registered client:
+#
+#   signet client-add --config /etc/signet-members/config.yaml populi
+#
+# and keeps the key it prints in the file populi.yaml names.  For
+# OpenBSD httpd, which speaks FastCGI to it, run a second signet with a
+# copy of this file, listen on a socket and protocol: fastcgi, sharing
+# the database and the cookie secret (httpd-levels.conf).
+
+listen: "127.0.0.1:9091"
+protocol: "http"
+base_path: "/account"
+public_url: "https://example.com"
+
+templates_dir: "/var/www/signet-members/templates"   # signet-theme.sh can make them
+static_dir: "/usr/local/share/examples/signet/web/static"
+
+# Not the editors' cookie: the two would overwrite each other.
+cookie_name: "member"
+cookie_max_age: 2592000          # thirty days
+cookie_secure: true
+# lax: a member following a link in mail arrives signed in.
+cookie_samesite: "lax"
+cookie_secret: "make one: openssl rand -hex 32"
+
+database_path: "/var/db/signet-members/sessions.db"
+csv_path: "/var/db/signet-members/users.csv"
+password_hash_algorithm: "argon2id"
+
+# Readers create their own accounts, proved by a link in mail; the
+# membership itself is chosen on the site's sign-in page afterwards.
+# "required" here would make each account wait for signet user-approve.
+self_registration: "enabled"
+email_verification: "required"
+self_registration_approval: "auto_approve"
+password_recovery: "enabled"
+
+# Registration and recovery send mail.
+mail:
+  program: "/usr/sbin/sendmail"
+  from_address: "members@example.com"
+  from_name: "Example Site"
+
+# The member service decides who may read what; signet only
+# authenticates, so no claims hook.
+claims_hook:
+  enabled: false
+
+auth_methods:
+  password: "enabled"
