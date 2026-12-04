@@ -34,6 +34,9 @@ type Price struct {
 	Currency string
 	// Interval is how often it is charged: month.
 	Interval string
+	// Description is what the provider says of what is sold (Stripe:
+	// the product's description), for the pages; may be empty.
+	Description string
 }
 
 // CheckoutRequest starts a payment: the member's customer, the price,

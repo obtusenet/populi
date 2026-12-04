@@ -92,7 +92,8 @@ func TestPrices(t *testing.T) {
 	res = h.req("GET", "/membership/api/prices", "", nil, nil)
 	body := readAll(res)
 	if res.StatusCode != 200 || !strings.Contains(body, `"provider":"stripe"`) ||
-		!strings.Contains(body, `{"level":"vip","label":"VIP","amount":200,"currency":"usd","interval":"month"}`) ||
+		!strings.Contains(body, `{"level":"vip","label":"VIP","amount":200,"currency":"usd","interval":"month",`+
+			`"description":"Access content available to Free and Supporter levels, plus exclusive VIP content."}`) ||
 		strings.Contains(body, "basic") {
 		t.Errorf("prices: %d %s", res.StatusCode, body)
 	}

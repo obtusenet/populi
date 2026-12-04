@@ -156,7 +156,8 @@ sandbox trials is in place.
 - **Prices live in the provider, not in populi.**  `membership.yaml`
   says only which levels are paid; each paid level's monthly price in
   Stripe carries the level's name as its lookup key.  populi asks
-  Stripe for those prices (the subscribe page shows Stripe's amount)
+  Stripe for those prices (the pages show Stripe's amount and the
+  product's description)
   and tells a subscription's level from its price's product, one product
   per level.  A price changes in Stripe alone (a new price, the lookup
   key moved to it), members on the old price keep their level, and test

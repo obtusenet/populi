@@ -195,7 +195,8 @@ events.
 Setting it up, in order (`populi(7)`, PAYMENT):
 
 1. In Stripe, a product per paid level with a monthly price whose
-   **lookup key** is the level's name.
+   **lookup key** is the level's name.  The product's description is
+   shown under the level on the pages.
 2. The customer portal: switch plan (the paid levels' prices), prorate
    and invoice immediately, downgrades and cancels at the end of the
    billing period.

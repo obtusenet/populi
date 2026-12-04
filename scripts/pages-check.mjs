@@ -70,7 +70,7 @@ const prices = {
   provider: 'stripe',
   prices: [
     { level: 'supporter', label: 'Supporter', amount: 100, currency: 'usd', interval: 'month' },
-    { level: 'vip', label: 'VIP', amount: 200, currency: 'usd', interval: 'month' },
+    { level: 'vip', label: 'VIP', amount: 200, currency: 'usd', interval: 'month', description: 'Everything, and the VIP posts.' },
   ],
 }
 const member = (over) => ({ name: 'Ann', level: 'basic', chosen: 'basic', state: 'active', since: '2026-11-01T10:00:00Z', mail: false, license: true, mail_state: 'ok', ...over })
@@ -123,6 +123,9 @@ await run('signup, a paid level', '/signin.html', {
   await pg.waitForFunction(() => document.querySelector('label[for=membership-level-2]').textContent.includes('$'))
   want((await pg.locator('label[for=membership-level-2]').innerText()) === 'VIP, $2.00 a month', 'the price is beside the paid level')
   want((await pg.locator('label[for=membership-level-0]').innerText()) === 'Basic', 'a free level has no price')
+  want((await pg.locator('#membership-level-2-description').innerText()) === 'Everything, and the VIP posts.' &&
+    (await pg.getAttribute('#membership-level-2', 'aria-describedby')) === 'membership-level-2-description', 'the provider’s description under the level, read out with it')
+  want((await pg.locator('#membership-level-1-description').count()) === 0 && !(await pg.getAttribute('#membership-level-1', 'aria-describedby')), 'none for a level without one')
   await pg.check('#membership-level-2')
   want((await pg.locator('form button[type=submit]').innerText()) === 'Become a member and pay', 'the button says it goes on to pay')
   await pg.fill('#membership-name', 'Ann')
@@ -177,6 +180,8 @@ await run('chose a paid level, not paid', '/account.html', {
   want(await has(pg, 'You chose the VIP level, which opens once it is paid for.'), 'says the choice waits for payment')
   const items = await pg.locator('.membership-prices li').allInnerTexts()
   want(items.length === 2 && items[0].startsWith('VIP, $2.00 a month') && items[1].startsWith('Supporter, $1.00 a month'), 'the paid levels, the chosen first: ' + JSON.stringify(items))
+  want(items[0].includes('Everything, and the VIP posts.') && !items[1].includes('Everything'), 'each with the provider’s description, when it has one')
+  want((await pg.getAttribute('text=Pay for VIP', 'aria-describedby')) === 'membership-price-vip-description', 'read out with its button')
   want(!(await buttons(pg)).includes('Manage payment'), 'nothing to manage before a payment')
   await Promise.all([pg.waitForURL('**/pay/checkout'), pg.click('text=Pay for VIP')])
   want(posted.some((p) => p.what === 'pay' && p.body.level === 'vip'), 'paying for vip')

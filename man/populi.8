@@ -532,11 +532,14 @@ minutes:
 .Bd -literal -offset indent
 {"provider": "stripe",
  "prices": [{"level", "label", "amount", "currency",
-             "interval"}]}
+             "interval", "description"}]}
 .Ed
 .Pp
 .Cm amount
 is in the currency's smallest unit (cents).
+.Cm description
+is the provider's text for what is sold, Stripe's product description,
+and is left out when there is none; the pages show it under the level.
 A paid level the provider has no price for is left out; without a
 .Cm payment
 section the list is empty.

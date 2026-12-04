@@ -149,6 +149,14 @@
     }
     return priceList
   }
+  // A level's description, the payment provider's, tied to the control
+  // that chooses it so that it is read out with it; null when none.  A
+  // block of its own (tag), under the level's name and price.
+  function describe(pr, control, id, tag) {
+    if (!pr || !pr.description) return null
+    control.setAttribute('aria-describedby', id)
+    return el(tag, { class: 'membership-description', id: id, text: pr.description })
+  }
   // A price as the reader's language writes it: "$2.00 a month".  The
   // amount is in the currency's smallest unit.
   function money(pr) {
@@ -265,11 +273,15 @@
         submit.textContent = l.paid && info.payments ? 'Become a member and pay' : 'Become a member'
       })
       if (i === 0 && l.paid && info.payments) submit.textContent = 'Become a member and pay'
-      levels.append(el('p', {}, [r, label]))
+      var row = el('p', {}, [r, label])
+      levels.append(row)
       if (l.paid && info.payments) {
         prices()
           .then(function (ps) {
             label.textContent = (l.label || l.name) + (ps[l.name] ? ', ' + money(ps[l.name]) : ' (paid)')
+            // In a p, a span after a line break: a theme may make it a block.
+            var d = describe(ps[l.name], r, id + '-description', 'span')
+            if (d) row.append(el('br'), d)
           })
           .catch(function () {})
       }
@@ -399,7 +411,10 @@
               },
               l.name === m.chosen ? 'primary' : ''
             )
-            list.append(el('li', {}, [(l.label || l.name) + ', ' + money(pr) + ' ', b]))
+            var what = el('div', { class: 'membership-price' }, [(l.label || l.name) + ', ' + money(pr)])
+            var d = describe(pr, b, 'membership-price-' + l.name + '-description', 'div')
+            if (d) what.append(d)
+            list.append(el('li', {}, [what, b]))
           })
           if (!list.childNodes.length) list.replaceWith(p('No level can be paid for just now.'))
         })

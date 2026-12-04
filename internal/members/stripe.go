@@ -191,17 +191,24 @@ type stripePrice struct {
 	} `json:"recurring"`
 }
 
-// productID is the price's product's id, expanded or not.
-func (p stripePrice) productID() string {
-	var id string
+// product is the price's product's id, expanded or not, and its
+// description when it was expanded.
+func (p stripePrice) product() (id, description string) {
 	if json.Unmarshal(p.Product, &id) == nil {
-		return id
+		return id, ""
 	}
 	var obj struct {
-		ID string `json:"id"`
+		ID          string `json:"id"`
+		Description string `json:"description"`
 	}
 	_ = json.Unmarshal(p.Product, &obj)
-	return obj.ID
+	return obj.ID, obj.Description
+}
+
+// productID is the price's product's id, expanded or not.
+func (p stripePrice) productID() string {
+	id, _ := p.product()
+	return id
 }
 
 type stripeSubscription struct {
@@ -223,12 +230,13 @@ type stripeSubscription struct {
 }
 
 // Prices answers the active monthly price of each level that has one:
-// the price whose lookup key is the level's name.
+// the price whose lookup key is the level's name, with its product's
+// description.
 func (p *stripeProvider) Prices(ctx context.Context, levels []string) (map[string]Price, error) {
 	out := map[string]Price{}
 	// Stripe takes ten lookup keys a request.
 	for i := 0; i < len(levels); i += 10 {
-		form := url.Values{"active": {"true"}, "limit": {"100"}}
+		form := url.Values{"active": {"true"}, "limit": {"100"}, "expand[]": {"data.product"}}
 		for _, l := range levels[i:min(i+10, len(levels))] {
 			form.Add("lookup_keys[]", l)
 		}
@@ -243,8 +251,10 @@ func (p *stripeProvider) Prices(ctx context.Context, levels []string) (map[strin
 				sp.Recurring.Interval != "month" || sp.Recurring.IntervalCount > 1 {
 				continue
 			}
-			out[sp.LookupKey] = Price{Level: sp.LookupKey, ID: sp.ID, Product: sp.productID(),
-				Amount: sp.UnitAmount, Currency: sp.Currency, Interval: sp.Recurring.Interval}
+			product, description := sp.product()
+			out[sp.LookupKey] = Price{Level: sp.LookupKey, ID: sp.ID, Product: product,
+				Amount: sp.UnitAmount, Currency: sp.Currency, Interval: sp.Recurring.Interval,
+				Description: strings.TrimSpace(description)}
 		}
 	}
 	return out, nil

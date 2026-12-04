@@ -75,6 +75,8 @@ type priceOut struct {
 	Amount   int64  `json:"amount"`
 	Currency string `json:"currency"`
 	Interval string `json:"interval"`
+	// Description is the provider's of what is sold, empty when none.
+	Description string `json:"description,omitempty"`
 }
 
 // handlePrices answers the paid levels' prices, for the subscribe page:
@@ -94,7 +96,7 @@ func (s *Service) handlePrices(w http.ResponseWriter, r *http.Request, site Site
 	list := []priceOut{}
 	for _, l := range site.Access {
 		if p, ok := prices[l.Name]; ok && l.Paid {
-			list = append(list, priceOut{l.Name, l.Label, p.Amount, p.Currency, p.Interval})
+			list = append(list, priceOut{l.Name, l.Label, p.Amount, p.Currency, p.Interval, p.Description})
 		}
 	}
 	out["provider"], out["prices"] = s.PayProvider.Name(), list

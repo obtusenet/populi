@@ -150,6 +150,11 @@ func (f *fakeStripe) serve(w http.ResponseWriter, r *http.Request) {
 		var data []map[string]any
 		for _, p := range f.prices {
 			if k, _ := p["lookup_key"].(string); slices.Contains(keys, k) && (r.Form.Get("active") != "true" || p["active"] == true) {
+				// The product is an id unless asked for whole, as Stripe does.
+				if prod, ok := p["product"].(map[string]any); ok && !slices.Contains(r.Form["expand[]"], "data.product") {
+					p = clone(p)
+					p["product"] = prod["id"]
+				}
 				data = append(data, p)
 			}
 		}
@@ -325,6 +330,11 @@ func TestStripePrices(t *testing.T) {
 	if len(got) != 2 || got["vip"].Amount != 200 || got["extended"].Amount != 100 || got["vip"].Currency != "usd" ||
 		got["vip"].Interval != "month" || got["vip"].Product == "" || got["vip"].Product == got["extended"].Product {
 		t.Errorf("prices: %+v", got)
+	}
+	// The product's description, for the pages.
+	if got["vip"].Description != "Access content available to Free and Supporter levels, plus exclusive VIP content." ||
+		got["extended"].Description == "" {
+		t.Errorf("descriptions: %q %q", got["vip"].Description, got["extended"].Description)
 	}
 	if _, ok := got["basic"]; ok {
 		t.Error("a yearly or archived price was taken")
