@@ -272,7 +272,7 @@ func TestAdminMail(t *testing.T) {
 	}
 	h.svc.Mail, h.svc.Provider = cfg, prov
 	ctx := context.Background()
-	MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, "gold:1",
+	MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, GraceOf(nil), "gold:1",
 		Published{Slug: "gold", Title: "Gold", Reach: []string{"vip"}}, time.Now())
 	if _, err := h.svc.Store.Bounce(ctx, "vip@example.com", BounceHard, "mailgun", "550 no such user", "e1", 0, time.Now()); err != nil {
 		t.Fatal(err)

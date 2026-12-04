@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net/mail"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -194,7 +195,7 @@ type Delivery struct {
 // it reaches) and sends what the queue has due.  A publish queued
 // already queues nothing.  One message that fails does not stop the
 // others.
-func MailPublished(ctx context.Context, store *Store, contentDir string, site Site, m Mail, prov Provider, key string, p Published, now time.Time) Delivery {
+func MailPublished(ctx context.Context, store *Store, contentDir string, site Site, m Mail, prov Provider, grace time.Duration, key string, p Published, now time.Time) Delivery {
 	if !site.MembershipOn() {
 		return Delivery{}
 	}
@@ -209,13 +210,18 @@ func MailPublished(ctx context.Context, store *Store, contentDir string, site Si
 		}
 		license = v
 	}
-	var levels []string
-	if len(p.Reach) > 0 {
-		levels = p.Reach
-	}
-	list, err := store.Recipients(ctx, levels, license)
+	all, err := store.Recipients(ctx, nil, license)
 	if err != nil {
 		return Delivery{Errors: []error{err}}
+	}
+	// A restricted page goes to the members whose level, as it is now
+	// (LevelOf: a lapsed subscription is not), is one it reaches; a
+	// public page to every member.
+	var list []Member
+	for _, mem := range all {
+		if len(p.Reach) == 0 || slices.Contains(p.Reach, site.LevelOf(mem, now, grace)) {
+			list = append(list, mem)
+		}
 	}
 	n, err := store.Enqueue(ctx, key, p, list, now)
 	if err != nil {

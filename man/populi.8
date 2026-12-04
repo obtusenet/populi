@@ -344,9 +344,16 @@ and its files,
 .Pa /<dir>/assets/<slug>/ .
 A session may open it when signet vouches for it, its account is a
 member, active, who has accepted the current version of the license
-(on a site with one), and the member's level is one of the page's
-levels or includes one of them.
-A paid level is not checked yet: payment is being built
+(on a site with one), and the level the member reads as is one of the
+page's levels or includes one of them.
+The level a member reads as is, in this order: a paid level an
+administrator gave them; the level of their subscription, while it is
+active, trialing or past due and the period paid for is not over by
+more than
+.Cm payment.grace ;
+the level they chose, when it is not a paid one; the site's
+.Cm free
+level; else none, and they open nothing
 .Pq Sx PAYMENT .
 .Sh THE WEB SERVER
 Everything is under
@@ -437,14 +444,28 @@ Without a session a change is
 Who is signed in and as what member, and what a page needs to offer:
 .Bd -literal -offset indent
 {"signed_in": true, "email": "a@example.com",
- "member": {"name", "level", "state", "since", "mail",
+ "member": {"name", "level", "chosen", "state", "since", "mail",
             "mail_state", "mail_state_at",
-            "license", "license_declined"} | null,
+            "license", "license_declined",
+            "payment": {"provider", "status", "level",
+                        "paid_through"},
+            "granted"} | null,
  "levels": [{"name", "label", "paid"}],
  "license": {"url", "version"} | null,
  "addons": [{"name", "label", "settings"}]}
 .Ed
 .Pp
+.Cm member.level
+is the level the member reads as now
+.Pq Sx ACCESS ,
+empty for none;
+.Cm chosen
+the level they chose or were given.
+.Cm payment
+is what the payment provider last said of their subscription, for a
+member who has paid or begun to;
+.Cm granted
+is true when an administrator gave them a paid level.
 .Cm member.license
 is whether the member has accepted the license as it is now.
 .Cm member.mail_state
@@ -483,6 +504,68 @@ on a site with a license, any other is
 .Dq 409 .
 An account that is a member already, or asked to be deleted, is
 .Dq 409 .
+A paid level can be chosen but is not the member's until they pay for
+it: the answer's
+.Cm level
+is the level they read as, and
+.Cm pay
+is true when the page should go on to
+.Pa /api/pay .
+.It GET Pa /api/prices
+The paid levels' prices, as the payment provider has them, kept five
+minutes:
+.Bd -literal -offset indent
+{"provider": "stripe",
+ "prices": [{"level", "label", "amount", "currency",
+             "interval"}]}
+.Ed
+.Pp
+.Cm amount
+is in the currency's smallest unit (cents).
+A paid level the provider has no price for is left out; without a
+.Cm payment
+section the list is empty.
+.It POST Pa /api/pay
+.Cm {"level"} :
+start paying for a paid level.
+The member's customer is made at the provider the first time, and the
+answer is
+.Cm {"url"} ,
+the provider's payment page, to send the member to.
+It sends them back to the
+.Cm manage
+page with
+.Ql ?paid=<session> ,
+or to the
+.Cm subscribe
+page when they did not pay.
+A member who has a subscription already is
+.Dq 409
+with
+.Cm portal
+true: they change it on the provider's page.
+A paid level with no price at the provider is
+.Dq 503 .
+.It POST Pa /api/pay/done
+.Cm {"session"} :
+the member is back from the payment page.
+.Nm
+asks the provider about the session; one that is not this member's is
+.Dq 403 ,
+one not paid
+.Dq 409 .
+Otherwise their subscription is read and kept, and the answer's
+.Cm level
+is the level they now read as.
+.It POST Pa /api/pay/portal
+The provider's page where the member changes level or card, or
+cancels:
+.Cm {"url"} ,
+which sends them back to the
+.Cm manage
+page.
+A member who never began to pay is
+.Dq 409 .
 .It POST Pa /api/license
 The member's answer to the license:
 .Cm version
@@ -505,6 +588,7 @@ From then the member opens nothing and gets no mail, and the log says
 to lock the account in signet, which the administrator does:
 .Nm
 cannot.
+A subscription is cancelled at once, with no refund.
 .El
 .Ss The script and the editor
 Answered to anyone: nothing in them is secret.
@@ -583,7 +667,14 @@ Its API, JSON under
 The site's name, the administrator, the levels, and every member:
 address, name, level, state, since, last seen, mail and its state, and
 the license
-.Pq Li accepted , declined , old No for an earlier version, or empty .
+.Pq Li accepted , declined , old No for an earlier version, or empty ;
+the level the member reads as now
+.Pq Li reads ,
+.Sx ACCESS ) ,
+a paid level an administrator gave
+.Pq Li grant , grant_by , grant_at ,
+and what the payment provider said of their subscription
+.Pq Li payment .
 .It GET Pa mail
 The provider, the latest 100 messages
 .Pq Li slug , title , email , state , attempts , provider , error , queued , sent
@@ -610,6 +701,15 @@ and
 with
 .Cm confirm
 true.
+A paid level given by
+.Pa add
+or
+.Pa level
+is a grant: the member reads as it without paying until their level is
+set again, and nothing is asked of the payment provider; an unpaid
+level ends a grant.
+.Pa remove
+cancels the member's subscription at once.
 A change from another origin, or not sent as JSON, is
 .Dq 403 ;
 a member not in the state the change is for is
@@ -827,14 +927,10 @@ Mailgun keeps the messages and their events for 3 to 30 days, by plan,
 in the region chosen; the site's privacy page should say that members'
 addresses go to it.
 .Sh PAYMENT
-Being built: this release reads and checks the
-.Cm payment
-settings, the Stripe key and the add-on's
-.Cm free
-level
-.Pq Xr populi 7 ,
-and keeps in the database what the provider will say of each member;
-it takes no payments yet.
+Being built: this release takes a payment and the member's return
+from it, opens the portal, and cancels a leaving member's subscription;
+changes made at the provider (renewals, a change of level, a cancel)
+are not yet read, and the pages' script does not yet offer to pay.
 .Pp
 The prices are the provider's.
 Each paid level has a product of its own in Stripe, and a monthly price
@@ -897,5 +993,6 @@ the Stripe restricted key, root:_scribe, mode 0640
 .Xr scribe-serve 8 ,
 .Xr sendmail 8
 .Sh CAVEATS
-Payments are being built: the settings are read and checked, and no
-payment is taken yet.
+Payments are being built: changes made at the provider are not yet
+read
+.Pq Sx PAYMENT .

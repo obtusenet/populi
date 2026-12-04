@@ -100,7 +100,7 @@ fields.  `membership.yaml`:
 
 | `membership.yaml` | Default | Meaning |
 |---|---|---|
-| `levels` | none, required | The levels, in the order the editor offers them: `name` (what a page names), `label`, `includes` (the levels whose pages this one gets too), `paid` (its monthly price is the payment provider's; being built, not acted on yet) |
+| `levels` | none, required | The levels, in the order the editor offers them: `name` (what a page names), `label`, `includes` (the levels whose pages this one gets too), `paid` (its monthly price is the payment provider's; a member has it while paid for, or given by an administrator) |
 | `free` | none | The level of a member without a current paid level (not paid yet, or the subscription ended); an unpaid level.  None: such a member reads no members' pages |
 | `service` | `/membership` | Where the pages' script finds the member service: a path on the site's host |
 | `signet` | `/account` | Where the members' signet is on the site's host (its `base_path`) |
@@ -183,8 +183,11 @@ level's monthly price has the level's name as its lookup key, and
 populi keeps no amounts.  This release reads and checks the `payment:`
 section of `populi.yaml` (the provider, a restricted key in
 `/etc/populi/stripe.key`, the grace for a failed renewal, how often
-Stripe's events are read) and `membership.yaml`'s `free` level, and
-`populi check` says what it found; it takes no payments yet.
+Stripe's events are read) and `membership.yaml`'s `free` level.  A
+paid level is a member's only while their subscription is current, or
+when an administrator gave it in the panel; otherwise they read as the
+free level.  The API takes a payment, the return from it and the
+portal; the pages' script and reading Stripe's changes come next.
 `populi(8)`, PAYMENT.
 
 ### Administration

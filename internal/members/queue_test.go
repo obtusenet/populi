@@ -48,11 +48,12 @@ func TestQueueRetries(t *testing.T) {
 		LicenseVersion: termsV1, LicenseAnswer: LicenseAccepted}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	h.svc.Store.SetGrant(ctx, "later@example.com", "vip", "admin@example.com", time.Now())
 	prog, dir := tempSendmail(t)
 	cfg := Mail{From: "news@site.test", Sendmail: prog}
 	prov := sendmailFor(t, cfg)
 	t0 := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
-	d := MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, "gold:1",
+	d := MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, GraceOf(nil), "gold:1",
 		Published{Slug: "gold", Title: "Gold", Reach: []string{"vip"}}, t0)
 	if d.Sent != 1 || d.Retrying != 1 || d.Failed != 1 {
 		t.Fatalf("first run: %+v", d)
@@ -128,7 +129,7 @@ func TestQueueBounceAddress(t *testing.T) {
 	ctx := context.Background()
 	prog, dir := fakeSendmail(t)
 	cfg := Mail{From: "Harbour <news@site.test>", Sendmail: prog, Bounces: "bounce@mail.site.test"}
-	MailPublished(ctx, h.svc.Store, h.content, site, cfg, sendmailFor(t, cfg), "gold:1",
+	MailPublished(ctx, h.svc.Store, h.content, site, cfg, sendmailFor(t, cfg), GraceOf(nil), "gold:1",
 		Published{Slug: "gold", Reach: []string{"vip"}}, time.Now())
 	args, _ := os.ReadFile(filepath.Join(dir, "vip@example.com.args"))
 	var token string

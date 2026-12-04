@@ -173,7 +173,8 @@ try {
   await step('changing a level', async () => {
     await page.selectOption('tr[data-email="ann@example.com"] select', 'vip')
     await status.filter({ hasText: 'now at VIP' }).waitFor()
-    want((await list()).find((m) => m.email === 'ann@example.com').level === 'vip', 'a level changed in the panel is in the database')
+    const ann = (await list()).find((m) => m.email === 'ann@example.com')
+    want(ann.grant === 'vip' && ann.reads === 'vip', 'a paid level given in the panel is a grant, and the member reads as it')
   })
 
   await step('adding a member', async () => {

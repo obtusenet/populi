@@ -239,7 +239,8 @@ level, and reads the pages of every level it includes.
 says a member pays for the level: its monthly price is the payment
 provider's, found by the level's name
 .Pq Xr populi 8 , PAYMENT .
-Being built: not acted on yet.
+A member has a paid level while their subscription to it is current,
+or when an administrator gave it to them; choosing it is not enough.
 .It Cm free
 The level of a member without a current paid level: one who has not
 paid yet, or whose subscription ended.
@@ -794,5 +795,4 @@ did, so the web server's configuration does not change.
 .Xr scribe-serve 8
 .Sh CAVEATS
 Payments are being built
-.Pq Xr populi 8 , PAYMENT :
-the settings are read and checked, and no payment is taken yet.
+.Pq Xr populi 8 , PAYMENT .

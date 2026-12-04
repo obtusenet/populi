@@ -162,6 +162,14 @@ type adminMember struct {
 	License      string `json:"license"` // accepted, declined, old (an earlier version), or ""
 	DeleteAsked  string `json:"delete_asked,omitempty"`
 	LevelMissing bool   `json:"level_missing,omitempty"`
+	// Reads is the level the member reads as now (LevelOf); Grant the
+	// paid level an administrator gave, by whom and when; Payment what
+	// the provider says of their subscription.
+	Reads   string      `json:"reads"`
+	Grant   string      `json:"grant,omitempty"`
+	GrantBy string      `json:"grant_by,omitempty"`
+	GrantAt string      `json:"grant_at,omitempty"`
+	Payment *paymentOut `json:"payment,omitempty"`
 }
 
 func (s *Service) adminList(w http.ResponseWriter, r *http.Request, site Site, who string) {
@@ -198,6 +206,11 @@ func (s *Service) adminList(w http.ResponseWriter, r *http.Request, site Site, w
 		}
 		if _, ok := site.Level(m.Level); !ok {
 			a.LevelMissing = true
+		}
+		a.Reads = site.LevelOf(m, s.now(), GraceOf(s.Payment))
+		a.Payment = paymentOf(m.Billing)
+		if m.Grant.Level != "" {
+			a.Grant, a.GrantBy, a.GrantAt = m.Grant.Level, m.Grant.By, stamp(m.Grant.At)
 		}
 		out = append(out, a)
 	}
@@ -245,12 +258,24 @@ func (s *Service) adminChange(w http.ResponseWriter, r *http.Request, site Site,
 			writeErr(w, http.StatusConflict, email+" is a member already")
 			return
 		}
+		// A paid level given by the administrator is a grant.
+		if l, _ := site.Level(in.Level); err == nil && l.Paid {
+			err = s.Store.SetGrant(ctx, email, in.Level, who, s.now())
+		}
 	case "level":
-		if _, ok := site.Level(in.Level); !ok {
+		l, ok := site.Level(in.Level)
+		if !ok {
 			writeErr(w, http.StatusBadRequest, fmt.Sprintf("%q is not a level of this site", in.Level))
 			return
 		}
-		err = s.Store.SetLevel(ctx, email, in.Level)
+		// A paid level is granted, without payment, until the level is
+		// set again; an unpaid one is the member's own, and ends a
+		// grant.  Neither touches the provider.
+		if l.Paid {
+			err = s.Store.SetGrant(ctx, email, l.Name, who, s.now())
+		} else if err = s.Store.SetLevel(ctx, email, l.Name); err == nil {
+			err = s.Store.SetGrant(ctx, email, "", "", s.now())
+		}
 	case "restore":
 		err = s.Store.Restore(ctx, email)
 	case "locked":
@@ -269,6 +294,9 @@ func (s *Service) adminChange(w http.ResponseWriter, r *http.Request, site Site,
 		if !in.Confirm {
 			writeErr(w, http.StatusBadRequest, `send "confirm": true to remove a member's record`)
 			return
+		}
+		if m, gerr := s.Store.Get(ctx, email); gerr == nil {
+			s.cancelBilling(ctx, m)
 		}
 		err = s.Store.Remove(ctx, email)
 	default:

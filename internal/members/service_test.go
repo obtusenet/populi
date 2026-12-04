@@ -195,6 +195,21 @@ func (h *harness) member(cookie, account, level string) {
 	if res.StatusCode != 200 {
 		h.t.Fatalf("signup %s: %d %s", account, res.StatusCode, readAll(res))
 	}
+	// A paid level is given by the administrator: no payment here.
+	if l, _ := h.site().Level(level); l.Paid {
+		if err := h.svc.Store.SetGrant(context.Background(), account, level, "admin@example.com", time.Now()); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+}
+
+func (h *harness) site() Site {
+	h.t.Helper()
+	site, err := LoadSite(h.content)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return site
 }
 
 func TestCheck(t *testing.T) {
@@ -311,8 +326,10 @@ func TestSignup(t *testing.T) {
 			t.Errorf("%s: %d %s, want %d saying %q", c.name, code, body, c.code, c.says)
 		}
 	}
-	// A paid level is not checked yet (no payments).
-	if code, body := signup("a", map[string]any{"name": " Ann ", "level": "vip", "license": termsV1, "mail": true}); code != 200 {
+	// A paid level can be chosen, but is not theirs until paid for:
+	// with no payment provider and no free level, they read as nothing.
+	if code, body := signup("a", map[string]any{"name": " Ann ", "level": "vip", "license": termsV1, "mail": true}); code != 200 ||
+		!strings.Contains(body, `"level":""`) || !strings.Contains(body, `"pay":false`) {
 		t.Fatalf("signup: %d %s", code, body)
 	}
 	if code, _ := signup("a", map[string]any{"name": "Ann", "level": "basic", "license": termsV1}); code != 409 {
@@ -320,7 +337,7 @@ func TestSignup(t *testing.T) {
 	}
 	me := h.me("a")
 	mm, _ := me["member"].(map[string]any)
-	if me["signed_in"] != true || me["email"] != "a@example.com" || mm["name"] != "Ann" || mm["level"] != "vip" ||
+	if me["signed_in"] != true || me["email"] != "a@example.com" || mm["name"] != "Ann" || mm["level"] != "" || mm["chosen"] != "vip" ||
 		mm["state"] != "active" || mm["mail"] != true || mm["license"] != true {
 		t.Errorf("me = %v", me)
 	}

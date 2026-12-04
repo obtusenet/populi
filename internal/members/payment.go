@@ -157,3 +157,53 @@ func PaymentWarnings(p *Payment, key StripeKey, site Site) []string {
 	}
 	return w
 }
+
+// GraceOf is the grace of a payment section, or the default without
+// one.
+func GraceOf(p *Payment) time.Duration {
+	if p == nil {
+		return defaultGrace
+	}
+	return p.GraceFor()
+}
+
+// billingCurrent reports whether what the provider said of a
+// subscription still gives its level: a status that does (active,
+// trialing, or past_due while the provider tries the payment again)
+// and the period paid for not over by more than the grace.  The grace
+// covers a renewal the provider has not settled yet as well as one that
+// failed; a subscription with no period end gives nothing.
+func billingCurrent(b Billing, now time.Time, grace time.Duration) bool {
+	switch b.Status {
+	case "active", "trialing", "past_due":
+	default:
+		return false
+	}
+	return !b.PaidThrough.IsZero() && now.Before(b.PaidThrough.Add(grace))
+}
+
+// LevelOf is the level a member reads as now: an administrator's grant
+// first; else the level of their subscription while it is current;
+// else their own level when it is not a paid one; else the site's free
+// level; else none ("").  A level that is no longer the site's counts
+// for nothing.
+func (s Site) LevelOf(m Member, now time.Time, grace time.Duration) string {
+	if m.State != StateActive {
+		return ""
+	}
+	if _, ok := s.Level(m.Grant.Level); ok {
+		return m.Grant.Level
+	}
+	if l, ok := s.Level(m.Billing.Level); ok && l.Paid && billingCurrent(m.Billing, now, grace) {
+		return l.Name
+	}
+	if l, ok := s.Level(m.Level); ok && !l.Paid {
+		return l.Name
+	}
+	if s.MembershipOn() {
+		if l, ok := s.Level(s.Membership.Free); ok && !l.Paid {
+			return l.Name
+		}
+	}
+	return ""
+}

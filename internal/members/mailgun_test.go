@@ -120,7 +120,7 @@ func TestMailgunSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	d := MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, "gold:1",
+	d := MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, GraceOf(nil), "gold:1",
 		Published{Slug: "gold", Title: "Gold", Reach: []string{"vip"}}, time.Now())
 	if d.Sent != 2 || d.Failed != 0 {
 		t.Fatalf("sent: %+v", d)
@@ -237,7 +237,7 @@ func TestMailgunPollAndUnsuppress(t *testing.T) {
 	}
 	h.svc.Mail, h.svc.Provider = cfg, prov
 	ctx := context.Background()
-	MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, "gold:1",
+	MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, GraceOf(nil), "gold:1",
 		Published{Slug: "gold", Reach: []string{"vip"}}, time.Now())
 	var token string
 	var qid int64

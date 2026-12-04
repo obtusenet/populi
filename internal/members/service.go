@@ -68,11 +68,18 @@ type Service struct {
 	// when the service starts.
 	Payment   *Payment
 	StripeKey StripeKey
+	// PayProvider takes the payments; nil: none (pay.go).
+	PayProvider PayProvider
 
 	mu      sync.Mutex
 	site    Site
 	siteErr error
 	siteAt  string // the settings files' times and sizes when read
+
+	// The paid levels' prices, kept a while (pay.go).
+	priceCache  map[string]Price
+	priceLevels string
+	priceAt     time.Time
 
 	// The build's access file, read again when it changes.
 	access     map[string][]string
@@ -177,6 +184,8 @@ func (s *Service) serviceRoute(w http.ResponseWriter, r *http.Request, site Site
 		s.handleMe(w, r, site)
 	case rest == "api/levels" && r.Method == http.MethodGet:
 		s.handleLevels(w, site)
+	case rest == "api/prices" && r.Method == http.MethodGet:
+		s.handlePrices(w, r, site)
 	case rest == "members.js" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 		serveScript(w, r)
 	case strings.HasPrefix(rest, "api/") && r.Method == http.MethodPost:
@@ -193,6 +202,12 @@ func (s *Service) serviceRoute(w http.ResponseWriter, r *http.Request, site Site
 			s.handleMail(w, r)
 		case "api/delete":
 			s.handleDelete(w, r)
+		case "api/pay":
+			s.handlePay(w, r, site)
+		case "api/pay/done":
+			s.handlePayDone(w, r, site)
+		case "api/pay/portal":
+			s.handlePortal(w, r, site)
 		case "api/describe/access", "api/describe/tags":
 			s.handleDescribe(w, r, site, strings.TrimPrefix(rest, "api/describe/"))
 		default:
@@ -316,10 +331,16 @@ func (s *Service) decide(r *http.Request, site Site, slug string) verdict {
 			return notAllowed
 		}
 	}
-	// The member's level reaches the page when it is one of the page's
-	// levels or includes one of them.
+	// The member's level, as it is now (an administrator's grant, a
+	// current subscription, their own unpaid level, the free level),
+	// reaches the page when it is one of the page's levels or includes
+	// one of them.
+	level := site.LevelOf(m, s.now(), GraceOf(s.Payment))
+	if level == "" {
+		return notAllowed
+	}
 	for _, l := range site.Reach(levels) {
-		if l.Name == m.Level {
+		if l.Name == level {
 			return allowed
 		}
 	}
@@ -589,11 +610,19 @@ type licenseOut struct {
 }
 
 type memberOut struct {
-	Name      string `json:"name"`
-	Level     string `json:"level"`
-	State     string `json:"state"`
-	Since     string `json:"since"`
-	MailPosts bool   `json:"mail"`
+	Name string `json:"name"`
+	// Level is the level the member reads as now; Chosen the one they
+	// chose (or were given) themselves; both "" for none.
+	Level  string `json:"level"`
+	Chosen string `json:"chosen"`
+	// Payment is what the provider said of their subscription, for a
+	// member who has paid or started to; Granted says an administrator
+	// gave them their level.
+	Payment   *paymentOut `json:"payment,omitempty"`
+	Granted   bool        `json:"granted,omitempty"`
+	State     string      `json:"state"`
+	Since     string      `json:"since"`
+	MailPosts bool        `json:"mail"`
 	// License is whether the member has accepted the current license;
 	// true on a site without one.
 	License bool `json:"license"`
@@ -604,6 +633,24 @@ type memberOut struct {
 	// is when it bounced or complained.
 	MailState   string `json:"mail_state"`
 	MailStateAt string `json:"mail_state_at,omitempty"`
+}
+
+type paymentOut struct {
+	Provider    string `json:"provider"`
+	Status      string `json:"status"`
+	Level       string `json:"level"`
+	PaidThrough string `json:"paid_through,omitempty"`
+}
+
+func paymentOf(b Billing) *paymentOut {
+	if b.Customer == "" {
+		return nil
+	}
+	p := &paymentOut{Provider: b.Provider, Status: b.Status, Level: b.Level}
+	if !b.PaidThrough.IsZero() {
+		p.PaidThrough = stamp(b.PaidThrough)
+	}
+	return p
 }
 
 type addonOut struct {
@@ -664,7 +711,9 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request, site Site) {
 	default:
 		_ = s.Store.Seen(r.Context(), m.Email, s.now())
 		out.Member = &memberOut{
-			Name: m.Name, Level: m.Level, State: m.State, Since: stamp(m.CreatedAt), MailPosts: m.MailPosts,
+			Name: m.Name, Level: site.LevelOf(m, s.now(), GraceOf(s.Payment)), Chosen: m.Level,
+			Payment: paymentOf(m.Billing), Granted: m.Grant.Level != "",
+			State: m.State, Since: stamp(m.CreatedAt), MailPosts: m.MailPosts,
 			License:         out.License == nil || (m.LicenseAnswer == LicenseAccepted && m.LicenseVersion == version),
 			LicenseDeclined: m.LicenseAnswer == LicenseDeclined,
 			MailState:       m.MailState,
@@ -696,8 +745,9 @@ func checkName(n string) (string, string) {
 }
 
 // handleSignup makes the signed-in account a member: a name, a level,
-// and on a site with a license, its current version accepted.  Paid
-// levels are not checked yet: populi takes no payments.
+// and on a site with a license, its current version accepted.  A paid
+// level chosen is not theirs until they pay for it (pay: true says so);
+// until then they read as the free level.
 func (s *Service) handleSignup(w http.ResponseWriter, r *http.Request, site Site) {
 	email, ok := s.session(w, r)
 	if !ok {
@@ -746,7 +796,9 @@ func (s *Service) handleSignup(w http.ResponseWriter, r *http.Request, site Site
 		return
 	}
 	s.logf("populi: %s is a member, level %s", created.Email, created.Level)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "level": created.Level})
+	l, _ := site.Level(created.Level)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "level": site.LevelOf(created, s.now(), GraceOf(s.Payment)),
+		"pay": l.Paid && s.PayProvider != nil})
 }
 
 // handleLicense records the member's answer to the current license.
@@ -840,6 +892,10 @@ func (s *Service) handleDelete(w http.ResponseWriter, r *http.Request) {
 	if err := s.Store.RequestDelete(r.Context(), email, s.now()); err != nil {
 		s.memberErr(w, email, err)
 		return
+	}
+	// Leaving ends the subscription at once, with no refund.
+	if m, err := s.Store.Get(r.Context(), email); err == nil {
+		s.cancelBilling(r.Context(), m)
 	}
 	s.logf("populi: %s asked for their account to be deleted: lock it in signet", email)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})

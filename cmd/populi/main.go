@@ -245,7 +245,7 @@ func mailPublish(ctx context.Context, path string) int {
 		URL:         os.Getenv("SCRIBE_URL"),
 		Reach:       members.LevelNames(site.Reach(fm.Access)),
 	}
-	d := members.MailPublished(ctx, store, cfg.Content, site, cfg.Mail, prov, key, p, time.Now())
+	d := members.MailPublished(ctx, store, cfg.Content, site, cfg.Mail, prov, members.GraceOf(cfg.Payment), key, p, time.Now())
 	for _, e := range d.Errors {
 		fmt.Fprintln(os.Stderr, "populi:", e)
 	}
@@ -388,6 +388,10 @@ func setup(path string) (*members.Service, string, error) {
 		svc.Admins = signet.New(a.ValidateURL, a.Cookie, akey, a.Timeout, a.CacheFor(), a.VerifiesTLS())
 		svc.AdminLogin = a.Login
 		svc.AppsBar = a.AppsBar
+	}
+	if svc.PayProvider, err = members.NewPayProvider(cfg.Payment); err != nil {
+		store.Close()
+		return nil, "", fmt.Errorf("populi: %w", err)
 	}
 	return svc, cfg.Listen, nil
 }

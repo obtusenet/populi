@@ -145,11 +145,13 @@ function renderMail() {
 }
 
 function row(m) {
-  const level = levelSelect(m.level)
+  // A paid level the administrator gave is the one shown (and changed).
+  const shown = m.grant || m.level
+  const level = levelSelect(shown)
   level.setAttribute('aria-label', 'Level of ' + m.email)
   level.addEventListener('change', () => {
     if (!confirm(`Make ${m.email} a member of ${levelLabel(level.value)}?`)) {
-      level.value = m.level
+      level.value = shown
       return
     }
     change('level', { email: m.email, level: level.value }, `${m.email} is now at ${levelLabel(level.value)}.`)
@@ -162,7 +164,7 @@ function row(m) {
   return el('tr', { 'data-email': m.email }, [
     el('td', { text: m.name }),
     el('td', { class: 'address', text: m.email }),
-    el('td', {}, m.state === 'active' ? [level] : [levelLabel(m.level)]),
+    el('td', {}, m.state === 'active' ? [level] : [levelLabel(shown)]),
     el('td', { text: STATES[m.state] || m.state }),
     el('td', { text: day(m.since) }),
     el('td', { text: day(m.last_seen) }),

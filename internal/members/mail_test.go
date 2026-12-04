@@ -47,6 +47,10 @@ func mailSite(t *testing.T) (*harness, Site) {
 		if _, err := h.svc.Store.Create(ctx, m, now); err != nil {
 			t.Fatal(err)
 		}
+		// vip is paid: these members have it from the administrator.
+		if level == "vip" {
+			h.svc.Store.SetGrant(ctx, email, "vip", "admin@example.com", now)
+		}
 	}
 	add("basic@example.com", "Bea Basic", "basic", true, termsV1)
 	add("vip@example.com", "Vic Vip", "vip", true, termsV1)
@@ -102,7 +106,7 @@ func TestMailPublishedRecipients(t *testing.T) {
 	ctx := context.Background()
 
 	// A page for vip: vip members only.
-	d := MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, "gold:1",
+	d := MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, GraceOf(nil), "gold:1",
 		Published{Slug: "gold", Title: "Gold", URL: "https://site.test/members/gold.html", Reach: []string{"vip"}}, time.Now())
 	if got := strings.Join(sent(t, dir), " "); got != "vip@example.com" || d.Sent != 1 || d.Queued != 2 || d.Failed != 1 {
 		t.Errorf("a vip page went to %q (%+v)", got, d)
@@ -113,7 +117,7 @@ func TestMailPublishedRecipients(t *testing.T) {
 	// The same publish again (a hook run twice): nothing more.
 	os.RemoveAll(dir)
 	os.Mkdir(dir, 0o755)
-	if d := MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, "gold:1",
+	if d := MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, GraceOf(nil), "gold:1",
 		Published{Slug: "gold", Title: "Gold", Reach: []string{"vip"}}, time.Now()); d.Queued != 0 || d.Sent != 0 || len(sent(t, dir)) != 0 {
 		t.Errorf("a publish mailed twice: %+v", d)
 	}
@@ -121,7 +125,7 @@ func TestMailPublishedRecipients(t *testing.T) {
 	// A page for basic reaches basic and vip.
 	os.RemoveAll(dir)
 	os.Mkdir(dir, 0o755)
-	MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, "club:1",
+	MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, GraceOf(nil), "club:1",
 		Published{Slug: "club", Title: "Club", Reach: []string{"basic", "vip"}}, time.Now())
 	if got := strings.Join(sent(t, dir), " "); got != "basic@example.com vip@example.com" {
 		t.Errorf("a basic page went to %q", got)
@@ -130,19 +134,19 @@ func TestMailPublishedRecipients(t *testing.T) {
 	// A public page: every member with mail on.
 	os.RemoveAll(dir)
 	os.Mkdir(dir, 0o755)
-	MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, "hello:1", Published{Slug: "hello", Title: "Hello"}, time.Now())
+	MailPublished(ctx, h.svc.Store, h.content, site, cfg, prov, GraceOf(nil), "hello:1", Published{Slug: "hello", Title: "Hello"}, time.Now())
 	if got := strings.Join(sent(t, dir), " "); got != "basic@example.com vip@example.com" {
 		t.Errorf("a public page went to %q", got)
 	}
 
 	// No sender: nobody, and it says why.
-	if d := MailPublished(ctx, h.svc.Store, h.content, site, Mail{Sendmail: prog}, prov, "x:1", Published{Slug: "x"}, time.Now()); d.Sent != 0 || len(d.Errors) != 1 || !strings.Contains(d.Errors[0].Error(), "mail.from") {
+	if d := MailPublished(ctx, h.svc.Store, h.content, site, Mail{Sendmail: prog}, prov, GraceOf(nil), "x:1", Published{Slug: "x"}, time.Now()); d.Sent != 0 || len(d.Errors) != 1 || !strings.Contains(d.Errors[0].Error(), "mail.from") {
 		t.Errorf("no from: %+v", d)
 	}
 	// Membership off: nobody.
 	off := site
 	off.Membership = nil
-	if d := MailPublished(ctx, h.svc.Store, h.content, off, cfg, prov, "x:2", Published{Slug: "x"}, time.Now()); d.Sent != 0 || d.Errors != nil {
+	if d := MailPublished(ctx, h.svc.Store, h.content, off, cfg, prov, GraceOf(nil), "x:2", Published{Slug: "x"}, time.Now()); d.Sent != 0 || d.Errors != nil {
 		t.Errorf("membership off: %+v", d)
 	}
 }
@@ -153,7 +157,7 @@ func TestMailMessage(t *testing.T) {
 	h, site := mailSite(t)
 	prog, dir := fakeSendmail(t)
 	cfg := Mail{From: "Harbour Notes <news@site.test>", Sendmail: prog}
-	MailPublished(context.Background(), h.svc.Store, h.content, site, cfg, sendmailFor(t, cfg), "gold:1",
+	MailPublished(context.Background(), h.svc.Store, h.content, site, cfg, sendmailFor(t, cfg), GraceOf(nil), "gold:1",
 		Published{Slug: "gold", Title: "Café notes — gold", Description: "What we found.",
 			URL: "https://site.test/members/gold.html", Reach: []string{"vip"}}, time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))
 	raw, err := os.ReadFile(filepath.Join(dir, "vip@example.com"))
