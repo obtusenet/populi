@@ -144,8 +144,7 @@ member service, page by page, whether the session's level reaches it.
 
 ## Payment
 
-Being built for populi 0.2.0, Stripe first: all of this but the
-sandbox trials is in place.
+Since populi 0.2.0, with Stripe the one provider so far.
 
 - **The provider hosts the money.**  The card form is Stripe's
   Checkout and the subscription's management (a new card, another
