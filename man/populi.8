@@ -125,6 +125,15 @@ hook runs it.
 Record a bounce of the members' mail, which the mail service hands
 over on the standard input
 .Pq Sx BOUNCES .
+.It Cm payment sync
+Read every member's subscription from the payment provider again, and
+say how many were read, how many changed and how many could not be
+read
+.Pq Sx PAYMENT .
+.Cm serve
+does the same by itself when it has no events read yet, or when the
+provider no longer keeps the last one read; this is for checking, or
+after restoring the database.
 .It Cm version
 Print the version.
 .El
@@ -928,9 +937,9 @@ in the region chosen; the site's privacy page should say that members'
 addresses go to it.
 .Sh PAYMENT
 Being built: this release takes a payment and the member's return
-from it, opens the portal, and cancels a leaving member's subscription;
-changes made at the provider (renewals, a change of level, a cancel)
-are not yet read, and the pages' script does not yet offer to pay.
+from it, opens the portal, cancels a leaving member's subscription and
+reads the changes made at the provider; the pages' script does not yet
+offer to pay.
 .Pp
 The prices are the provider's.
 Each paid level has a product of its own in Stripe, and a monthly price
@@ -942,6 +951,31 @@ price, so a level's new price, its lookup key moved to it, leaves the
 members on the old price at their level.
 Members pay on Stripe's Checkout page and change level, change card or
 cancel on Stripe's customer portal.
+.Pp
+.Cm serve
+reads Stripe's events every
+.Cm payment.poll
+(a renewal, a failed payment, a change of level, a cancel), each only
+as
+.Dq this customer's subscription changed :
+the subscription is then asked for again, in the API version
+.Nm
+pins, so an event missed, repeated or out of order does no harm.
+Each event is kept once in the database, with the member and what the
+subscription then said; a customer who is no member here is kept with
+no member.
+The cursor moves past an event only once its subscription is read, so
+a provider that cannot answer is read again from the same place.
+With no event read yet, or when Stripe no longer keeps the last one
+read (it keeps 30 days),
+.Nm
+takes the newest event as the cursor and reads every member's
+subscription
+.Pq Cm payment sync .
+A change of the level a member reads as is logged.
+A member who asked to be deleted, or was removed, and still has a
+subscription (its cancel failed) has it cancelled at the next read.
+.Pp
 The restricted key needs:
 .Bl -column "Checkout Sessions" "Write" -offset indent
 .It Customers Ta Write
@@ -993,6 +1027,5 @@ the Stripe restricted key, root:_scribe, mode 0640
 .Xr scribe-serve 8 ,
 .Xr sendmail 8
 .Sh CAVEATS
-Payments are being built: changes made at the provider are not yet
-read
+Payments are being built: the pages' script does not yet offer to pay
 .Pq Sx PAYMENT .

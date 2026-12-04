@@ -44,6 +44,8 @@ commands:
                           mail the members about the page a post-publish hook is told of
   bounce --rcpt ADDRESS [--config FILE]
                           record the bounce on the standard input (from the mail service)
+  payment sync [--config FILE]
+                          read every member's subscription from the payment provider again
   version                 print the version
 
 The configuration is %s unless --config names another
@@ -86,6 +88,7 @@ func main() {
 		}
 		svc.Log.Printf("populi %s: %s on %s (%s)", version.Version, svc.Content, listen, serve.ProtocolFor(listen))
 		go svc.RunMail(ctx, mailEvery)
+		go svc.RunPayment(ctx)
 		if err := serve.Run(ctx, listen, svc); err != nil {
 			svc.Log.Fatalf("populi: %v", err)
 		}
@@ -152,6 +155,14 @@ func main() {
 		path := fs.String("config", members.DefaultConfig, "the configuration file")
 		fs.Parse(os.Args[2:])
 		os.Exit(mailPublish(ctx, *path))
+	case "payment":
+		if len(os.Args) < 3 || os.Args[2] != "sync" {
+			usage()
+		}
+		fs := flag.NewFlagSet("payment sync", flag.ExitOnError)
+		path := fs.String("config", members.DefaultConfig, "the configuration file")
+		fs.Parse(os.Args[3:])
+		os.Exit(paymentSync(ctx, *path))
 	case "bounce":
 		fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 		path := fs.String("config", members.DefaultConfig, "the configuration file")
@@ -161,6 +172,24 @@ func main() {
 	default:
 		usage()
 	}
+}
+
+// paymentSync reads every member's subscription from the payment
+// provider again and says what changed.
+func paymentSync(ctx context.Context, path string) int {
+	svc, _, err := setup(path)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer svc.Store.Close()
+	r, err := svc.SyncPayments(ctx)
+	fmt.Printf("populi: payment sync: %d subscriptions read, %d changed, %d could not be read\n", r.Read, r.Changed, r.Failed)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "populi: payment sync:", err)
+		return 1
+	}
+	return 0
 }
 
 // mailEvery is how often the service sends what the mail queue has

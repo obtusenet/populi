@@ -187,7 +187,9 @@ Stripe's events are read) and `membership.yaml`'s `free` level.  A
 paid level is a member's only while their subscription is current, or
 when an administrator gave it in the panel; otherwise they read as the
 free level.  The API takes a payment, the return from it and the
-portal; the pages' script and reading Stripe's changes come next.
+portal; `populi serve` reads Stripe's events (renewals, changes,
+cancels) and `populi payment sync` reads every subscription again.  The
+pages' script comes next.
 `populi(8)`, PAYMENT.
 
 ### Administration
