@@ -55,7 +55,9 @@ post-build:
 post-install:
 	${MKDIR} ${STAGEDIR}${PREFIX}/etc/populi
 	${INSTALL_DATA} ${WRKDIR}/populi.yaml ${STAGEDIR}${PREFIX}/etc/populi/populi.yaml.sample
-	${INSTALL_MAN} ${WRKSRC}/man/populi.7 ${STAGEDIR}${PREFIX}/share/man/man7
+	${INSTALL_MAN} ${WRKSRC}/man/populi.7 ${WRKSRC}/man/populi-mailgun.7 \
+	    ${WRKSRC}/man/populi-sendmail.7 ${WRKSRC}/man/populi-stripe.7 \
+	    ${STAGEDIR}${PREFIX}/share/man/man7
 	${INSTALL_MAN} ${WRKSRC}/man/populi.8 ${STAGEDIR}${PREFIX}/share/man/man8
 
 post-install-DOCS-on:

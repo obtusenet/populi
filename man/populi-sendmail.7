@@ -1,0 +1,156 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.Dd $Mdocdate$
+.Dt POPULI-SENDMAIL 7
+.Os
+.Sh NAME
+.Nm populi-sendmail
+.Nd members' mail through the system's mail service
+.Sh DESCRIPTION
+With
+.Cm mail.provider : sendmail ,
+the default,
+.Xr populi 8
+hands each message of the mail on publish to the system's
+.Xr sendmail 8 ,
+and the mail service delivers it; bounces come back to an address of
+each message's own, and the mail service hands them to
+.Ql populi bounce .
+Which pages are mailed, and to whom, is in
+.Xr populi 7 ,
+MAIL, and
+.Xr populi 8 ,
+MAIL ON PUBLISH.
+The other provider is Mailgun,
+.Xr populi-mailgun 7 .
+.Sh SETTING UP
+In order:
+.Bl -enum
+.It
+.Sy The mail service
+sends mail out: delivering it itself, or through a relay.
+.It
+.Sy The domain's DNS :
+an SPF record that allows the server (or the relay), DKIM signing
+where the mail service does it, and a DMARC record;
+.Ql mail-check -p sendmail -i address domain
+.Pq Xr populi 8 , No Checking a domain
+says what is right, with the server's address and its reverse DNS.
+.It
+.Sy Bounces ,
+optional: an address on the server for them,
+.Cm mail.bounces ,
+and the mail service handing what comes to it to
+.Ql populi bounce
+.Pq Sx BOUNCES .
+.It
+.Sy The site :
+the
+.Cm mail
+section of
+.Pa populi.yaml
+.Pq Sx CONFIGURATION ,
+then
+.Ql populi check
+and a restart of
+.Xr populi 8 .
+.It
+.Sy Try it :
+publish a page of a type
+.Cm mail : types
+names, readable by a member who turned mail on;
+.Ql populi mail-publish
+prints what it sent, and the mail service's log says where it went.
+.El
+.Sh CONFIGURATION
+In
+.Pa populi.yaml
+.Pq Xr populi 8 ,
+CONFIGURATION:
+.Bd -literal -offset indent
+mail:
+  from: "Example <news@example.com>"
+  provider: sendmail
+  bounces: bounce@example.com
+.Ed
+.Bl -tag -width Ds
+.It Cm mail.sendmail
+The mail system's
+.Xr sendmail 8 .
+Defaults to
+.Pa /usr/sbin/sendmail .
+.It Cm mail.bounces
+An address,
+.Ql local@domain ,
+for bounces: each message is sent from
+.Ql local+<token>@domain ,
+its own, so a bounce says which message it was, and to whom.
+Not given: the sender's address, and bounces are not read.
+.El
+.Pp
+.Ql populi check ,
+and
+.Ql populi serve
+when it starts, warn of a
+.Cm mail.from
+whose domain shares no organizational domain with
+.Cm mail.bounces Ns 's :
+SPF passes for the envelope sender's domain only, so where the From
+domain has a DMARC policy and DKIM does not align, the mail fails it.
+.Sh HOW IT WORKS
+A message
+.Xr sendmail 8
+could not take for a reason that may pass (its exit status 75) is sent
+again later
+.Pq Xr populi 8 , MAIL ON PUBLISH ;
+another failure is for good.
+.Sh BOUNCES
+With
+.Cm mail.bounces
+set, each message is sent from
+.Ql local+<token>@domain ,
+and the mail service hands what comes back to that address to
+.Ql populi bounce --rcpt address ,
+the bounce on the standard input
+.Pq Xr populi 8 , BOUNCES .
+.Pp
+For OpenBSD's
+.Xr smtpd 8 ,
+.Pa examples/mail/smtpd-bounces.conf
+has the lines: an alias table mapping the address's local part to
+scribe's user (smtpd looks the recipient up before it delivers, without
+the
+.Ql +token ) ,
+an
+.Cm mda
+action running
+.Ql populi bounce
+with
+.Ql %{rcpt} ,
+and a
+.Cm match
+on the bounce addresses.
+smtpd compiles a
+.Cm regex
+as a basic regular expression, so the pattern avoids
+.Ql {n}
+and
+.Ql \e+ .
+Bounces from another mail server (the relay the mail went through)
+need smtpd to listen on the network and the
+.Cm match
+to be
+.Cm from any ;
+the pattern keeps it from accepting anything else.
+.Pp
+Another mail service needs the same: mail to
+.Ql local+anything@domain
+delivered to a program, run as scribe's user, with the full recipient
+address as its argument.
+.Sh SEE ALSO
+.Xr smtpd.conf 5 ,
+.Xr populi 7 ,
+.Xr populi-mailgun 7 ,
+.Xr populi 8 ,
+.Xr sendmail 8 ,
+.Xr smtpd 8

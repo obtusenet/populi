@@ -24,15 +24,17 @@ signet:
 # for the page types the add-on's membership.yaml mail: types names.
 mail:
   from: "Example Site <news@example.com>"
-  # provider: sendmail                  # the system's mail service
+  # provider: sendmail                  # the system's mail service,
+  #                                       populi-sendmail(7)
   # sendmail: /usr/sbin/sendmail
   # Bounces: each message is sent from bounce+<token>@example.com, its
   # own, which the mail service hands to populi bounce.
   # bounces: bounce@example.com
-  # Or Mailgun (provider: mailgun): the sending domain at Mailgun and
-  # an API key that can read the event log and the suppression lists,
-  # in a file only scribe's user can read.  Tracking is off unless
-  # asked for; test_mode has Mailgun deliver nothing.
+  # Or Mailgun (provider: mailgun, populi-mailgun(7)): the sending
+  # domain at Mailgun and an API key that can read the event log and
+  # the suppression lists, in a file only scribe's user can read.
+  # Tracking is off unless asked for; test_mode has Mailgun deliver
+  # nothing.
   # mailgun:
   #   domain: mg.example.com
   #   region: us                         # or eu
@@ -50,7 +52,7 @@ admin:
   cookie: signetid
   login: /auth/login
 
-# Payment for the paid levels (populi(7) and populi(8), PAYMENT).  The
+# Payment for the paid levels (populi(7), PAYMENT; populi-stripe(7)).  The
 # prices are Stripe's: each paid level's monthly price has the level's
 # name as its lookup key.  Leave it out to take no payments.
 #payment:

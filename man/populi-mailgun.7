@@ -1,0 +1,174 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.Dd $Mdocdate$
+.Dt POPULI-MAILGUN 7
+.Os
+.Sh NAME
+.Nm populi-mailgun
+.Nd members' mail through Mailgun
+.Sh DESCRIPTION
+With
+.Cm mail.provider : mailgun ,
+.Xr populi 8
+sends the mail on publish through Mailgun's HTTP API, and reads
+Mailgun's event log for bounces and complaints.
+Which pages are mailed, and to whom, is in
+.Xr populi 7 ,
+MAIL, and
+.Xr populi 8 ,
+MAIL ON PUBLISH.
+The other provider is the system's own mail service,
+.Xr populi-sendmail 7 .
+.Sh SETTING UP
+In order:
+.Bl -enum
+.It
+.Sy A sending domain
+at Mailgun, in the region chosen
+.Pq US or EU .
+A sandbox domain needs no DNS, but sends only to the recipients
+authorized on it (another is refused for good with
+.Dq 403 ) ,
+and its mail is sent as the sandbox domain, so a
+.Cm mail.from
+elsewhere fails that domain's DMARC.
+A domain of the site's own needs the DNS records Mailgun gives for it
+(SPF, DKIM);
+.Ql mail-check -p mailgun domain
+.Pq Xr populi 8 , No Checking a domain
+says whether they are right, and whether the
+.Cm mail.from
+domain's DMARC can pass.
+.It
+On the domain's tracking settings, Mailgun's own
+.Sy unsubscribe
+link off: each message carries
+.Xr populi 8 Ns 's ,
+which is the one that counts.
+Open and click tracking stay off unless
+.Cm tracking
+is set.
+.It
+.Sy The API key :
+the account's private API key, or a key with the same reach; a
+domain's sending key is not enough, since the event log and the
+suppression lists are read too.
+Keep it in
+.Pa /etc/populi/mailgun.key ,
+owned by root, group scribe's user, mode 0640.
+.It
+.Sy The site :
+the
+.Cm mail
+section of
+.Pa populi.yaml
+.Pq Sx CONFIGURATION ,
+then
+.Ql populi check
+and a restart of
+.Xr populi 8 .
+.Cm test_mode
+on, to try it: Mailgun takes the messages and delivers none.
+.It
+.Sy Try it :
+publish a page of a type
+.Cm mail : types
+names, readable by a member who turned mail on.
+.Ql populi mail-publish
+prints what it sent; Mailgun's logs show each message.
+Then
+.Cm test_mode
+off.
+.It
+.Sy Privacy :
+Mailgun keeps the messages and their events for 3 to 30 days, by
+plan, in the region chosen; the site's privacy page should say that
+members' addresses go to it.
+.El
+.Sh CONFIGURATION
+In
+.Pa populi.yaml
+.Pq Xr populi 8 ,
+CONFIGURATION:
+.Bd -literal -offset indent
+mail:
+  from: "Example <news@mg.example.com>"
+  provider: mailgun
+  mailgun:
+    domain: mg.example.com
+    region: us
+    api_key_file: /etc/populi/mailgun.key
+.Ed
+.Bl -tag -width Ds
+.It Cm mail.mailgun.domain
+The sending domain at Mailgun.
+.It Cm mail.mailgun.api_key_file
+The file holding the API key; one others can read is refused.
+.It Cm mail.mailgun.region
+.Cm us ,
+the default, or
+.Cm eu .
+.It Cm mail.mailgun.api_url
+The API's address in place of the region's.
+.It Cm mail.mailgun.tracking
+Mailgun's open and click tracking,
+.Cm false
+by default.
+.It Cm mail.mailgun.test_mode
+Mailgun takes the messages and delivers none (it charges for them all
+the same).
+.It Cm mail.mailgun.poll
+How often its event log is read, 10m by default.
+.El
+.Pp
+.Ql populi check ,
+and
+.Ql populi serve
+when it starts, warn of a
+.Cm mail.from
+whose domain shares no organizational domain with
+.Cm mail.mailgun.domain :
+where the From domain has a DMARC policy, the mail fails it, and goes
+to spam or is refused.
+A sandbox domain with a From address elsewhere is the usual case.
+.Sh HOW IT WORKS
+Each message goes to Mailgun as
+.Xr populi 8
+built it, unsubscribe link and headers included
+.Pq Ql POST /v3/<domain>/messages.mime ,
+with tracking off unless
+.Cm tracking
+is set, and its token as the variable
+.Ql scribe-token ,
+which Mailgun gives back in its events.
+A rate limit, Mailgun failing, or the key refused
+.Pq Dq 401 ,
+which the administrator can fix while the message waits, is a failure
+that may pass, and the message is sent again later; Mailgun's other
+refusals are for good, among them
+.Dq 403
+for a recipient a sandbox domain is not allowed to send to.
+.Pp
+.Ql populi serve
+reads Mailgun's event log every
+.Cm poll
+.Pq Ql GET /v3/<domain>/events ,
+from where it last read less half an hour (Mailgun stores some events
+late), keeping each event once: a permanent failure is a hard bounce, a
+complaint and an unsubscribe at Mailgun are a complaint
+.Pq Xr populi 8 , BOUNCES ;
+a temporary failure is Mailgun's to try again.
+A member who turns mail on again is taken off Mailgun's bounces,
+complaints and unsubscribes.
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa /etc/populi/mailgun.key
+The API key, root:scribe's group, 0640.
+.El
+.Sh SEE ALSO
+.Xr populi 7 ,
+.Xr populi-sendmail 7 ,
+.Xr populi 8
+.Pp
+Mailgun's documentation, at
+.Lk https://documentation.mailgun.com/ .

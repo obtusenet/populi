@@ -32,6 +32,9 @@
 .Fl -rcpt Ar address
 .Op Fl -config Ar file
 .Nm
+.Cm payment sync
+.Op Fl -config Ar file
+.Nm
 .Cm version
 .Sh DESCRIPTION
 .Nm
@@ -258,54 +261,26 @@ Needed to send.
 .It Cm mail.provider
 Who delivers it:
 .Cm sendmail ,
-the default, the system's mail service, or
+the default, the system's mail service
+.Pq Xr populi-sendmail 7 ,
+or
 .Cm mailgun ,
 Mailgun's HTTP API
-.Pq Sx MAILGUN .
-.It Cm mail.sendmail
-The mail system's
-.Xr sendmail 8 ,
-for the
-.Cm sendmail
-provider.
-Defaults to
-.Pa /usr/sbin/sendmail .
-.It Cm mail.mailgun
-The
-.Cm mailgun
-provider's settings:
-.Cm domain ,
-the sending domain at Mailgun;
-.Cm api_key_file ,
-the file holding the API key (one others can read is refused; a
-domain's sending key is not enough, since the event log and the
-suppression lists are read too);
-.Cm region ,
-.Cm us ,
-the default, or
-.Cm eu ;
-.Cm tracking ,
-Mailgun's open and click tracking,
-.Cm false
-by default;
-.Cm test_mode ,
-Mailgun takes the messages and delivers none (it charges for them all
-the same);
-.Cm poll ,
-how often its event log is read, 10m by default;
-.Cm api_url ,
-the API's address in place of the region's.
-.It Cm mail.bounces
-An address,
-.Ql local@domain ,
-for bounces: each message is sent from
-.Ql local+<token>@domain ,
-its own, so a bounce says which message it was, and to whom.
-Not given: the sender's address, and bounces are not read.
+.Pq Xr populi-mailgun 7 .
+Each provider's page has its settings,
+.Cm mail.sendmail
+and
+.Cm mail.bounces ,
+or
+.Cm mail.mailgun ,
+and how to set it up.
 .It Cm payment.provider
 How members pay for a paid level:
 .Cm stripe
-.Pq Sx PAYMENT .
+.Pq Xr populi-stripe 7 ,
+which has its settings,
+.Cm payment.stripe ,
+and how to set it up.
 Without a
 .Cm payment
 section
@@ -318,19 +293,6 @@ again; 72h by default.
 .It Cm payment.poll
 How often the provider's events are read, between 1m and 24h; 5m by
 default.
-.It Cm payment.stripe.key_file
-The file holding the Stripe API key: a restricted key,
-.Ql rk_test_...
-in a sandbox or
-.Ql rk_live_... ,
-with the permissions
-.Sx PAYMENT
-lists.
-One others can read is refused, and so is a publishable key
-.Pq Ql pk_... ;
-a secret key
-.Pq Ql sk_...
-works, with a warning, since it can do anything in the account.
 .El
 .Sh ACCESS
 The pages for members are in one directory of the site,
@@ -818,16 +780,13 @@ An address has a state: it works, or it
 Mail goes only to an address that works.
 A member who turns mail on again on their page clears the state.
 .Pp
-With the
-.Cm sendmail
-provider and
-.Cm mail.bounces
-set, each message is sent from
-.Ql local+<token>@domain ,
-its own address, and the mail service hands what comes back to it to
+Mailgun's bounces and complaints come from its event log
+.Pq Xr populi-mailgun 7 .
+The system's mail service hands each bounce to
 .Nm
-.Cm bounce ,
-with that address as
+.Cm bounce
+.Pq Xr populi-sendmail 7 ,
+with the address it came back to as
 .Fl -rcpt
 and the bounce on the standard input.
 It reads a delivery status notification
@@ -850,36 +809,6 @@ It exits 0 when the bounce is recorded, and when the address is no
 message's (a bounce is never bounced); 75
 .Pq Dv EX_TEMPFAIL
 when the database cannot be read, so the mail service tries again.
-.Pp
-For OpenBSD's
-.Xr smtpd 8 ,
-.Pa examples/mail/smtpd-bounces.conf
-has the lines: an alias table mapping the address's local part to
-scribe's user (smtpd looks the recipient up before it delivers, without
-the
-.Ql +token ) ,
-an
-.Cm mda
-action running
-.Nm
-.Cm bounce
-with
-.Ql %{rcpt} ,
-and a
-.Cm match
-on the bounce addresses.
-smtpd compiles a
-.Cm regex
-as a basic regular expression, so the pattern avoids
-.Ql {n}
-and
-.Ql \e+ .
-Bounces from another mail server (the relay the mail went through)
-need smtpd to listen on the network and the
-.Cm match
-to be
-.Cm from any ;
-the pattern keeps it from accepting anything else.
 .Ss Checking a domain
 .Pa examples/mail/mail-check
 is a shell script for the administrator, apart from
@@ -919,77 +848,33 @@ A Mailgun sandbox domain with a From address elsewhere is the usual
 case.
 It sends nothing and changes nothing; its exit status is 1 when a
 check failed.
-.Sh MAILGUN
-With
-.Cm mail.provider: mailgun
-each message goes to Mailgun as
-.Nm
-built it, unsubscribe link and headers included
-.Pq Ql POST /v3/<domain>/messages.mime ,
-with tracking off unless
-.Cm tracking
-is set, and its token as the variable
-.Ql scribe-token ,
-which Mailgun gives back in its events.
-Mailgun's own unsubscribe link should stay off on the domain: the
-member's page and the message's link are the ones that count.
-A rate limit, Mailgun failing, or the key refused
-.Pq Dq 401 ,
-which the administrator can fix while the message waits, is a failure
-that may pass; Mailgun's other refusals are for good, among them
-.Dq 403
-for a recipient a sandbox domain is not allowed to send to.
-.Pp
-.Cm serve
-reads Mailgun's event log every
-.Cm poll
-.Pq Ql GET /v3/<domain>/events ,
-from where it last read less half an hour (Mailgun stores some events
-late), keeping each event once: a permanent failure is a hard bounce, a
-complaint and an unsubscribe at Mailgun are a complaint
-.Pq Sx BOUNCES ;
-a temporary failure is Mailgun's to try again.
-A member who turns mail on again is taken off Mailgun's bounces,
-complaints and unsubscribes.
-Mailgun keeps the messages and their events for 3 to 30 days, by plan,
-in the region chosen; the site's privacy page should say that members'
-addresses go to it.
 .Sh PAYMENT
-Setting up Stripe, in order, is in
+What a paid level is, and what members see, is in
 .Xr populi 7 ,
-PAYMENT; what members see is in its THE PAGES.
+PAYMENT; setting up the provider, and what it keeps, in
+.Xr populi-stripe 7 .
 .Pp
-The prices are the provider's.
-Each paid level has a product of its own in Stripe, and a monthly price
-whose lookup key is the level's name;
+Members pay on the provider's pages, and change level or card, or
+cancel there.
 .Nm
-keeps no amounts and no price ids.
-A member's level is told from the product of their subscription's
-price, so a level's new price, its lookup key moved to it, leaves the
-members on the old price at their level.
-Members pay on Stripe's Checkout page and change level, change card or
-cancel on Stripe's customer portal.
-.Nm
-makes the member's customer in Stripe before their first payment, and
-a new one when Stripe no longer has it (deleted in the Dashboard, or a
-sandbox's after the key became a live one).
+makes the member's customer at the provider before their first
+payment, and a new one when the provider no longer has it.
 .Pp
 .Cm serve
-reads Stripe's events every
+reads the provider's events every
 .Cm payment.poll
 (a renewal, a failed payment, a change of level, a cancel), each only
 as
 .Dq this customer's subscription changed :
-the subscription is then asked for again, in the API version
-.Nm
-pins, so an event missed, repeated or out of order does no harm.
+the subscription is then asked for again, so an event missed, repeated
+or out of order does no harm.
 Each event is kept once in the database, with the member and what the
 subscription then said; a customer who is no member here is kept with
 no member.
 The cursor moves past an event only once its subscription is read, so
 a provider that cannot answer is read again from the same place.
-With no event read yet, or when Stripe no longer keeps the last one
-read (it keeps 30 days),
+With no event read yet, or when the provider no longer keeps the last
+one read,
 .Nm
 takes the newest event as the cursor and reads every member's
 subscription
@@ -998,27 +883,15 @@ A change of the level a member reads as is logged.
 A member who asked to be deleted, or was removed, and still has a
 subscription (its cancel failed) has it cancelled at the next read.
 .Pp
-The restricted key needs:
-.Bl -column "Checkout Sessions" "Write" -offset indent
-.It Customers Ta Write
-.It Checkout Sessions Ta Write
-.It Customer portal Ta Write
-.It Subscriptions Ta Write
-.It Prices Ta Read
-.It Products Ta Read
-.It Events Ta Read
-.El
-.Pp
 .Cm check
-says the provider, whether the key is restricted and of a sandbox
-.Pq test
-or live, the grace and the poll, and warns of paid levels with no
+says the provider and what its page lists, the grace and the poll, and
+warns of paid levels with no
 .Cm payment
 section, a
 .Cm payment
-section with no paid level, paid levels with no
+section with no paid level, and paid levels with no
 .Cm free
-level, and a secret key.
+level.
 .Sh FILES
 .Bl -tag -width Ds -compact
 .It Pa /etc/populi/populi.yaml
@@ -1044,6 +917,9 @@ the Stripe restricted key, root:_scribe, mode 0640
 .Xr scribe-addons 5 ,
 .Xr scribe-content 5 ,
 .Xr populi 7 ,
+.Xr populi-mailgun 7 ,
+.Xr populi-sendmail 7 ,
+.Xr populi-stripe 7 ,
 .Xr httpd 8 ,
 .Xr scribe-hooks 8 ,
 .Xr scribe-serve 8 ,

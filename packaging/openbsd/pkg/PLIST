@@ -1,6 +1,9 @@
 @newgroup _scribe:620
 @newuser _scribe:620:_scribe::scribe Account:${LOCALSTATEDIR}/www/scribe:/sbin/nologin
 @rcscript ${RCDIR}/populi
+@man man/man7/populi-mailgun.7
+@man man/man7/populi-sendmail.7
+@man man/man7/populi-stripe.7
 @man man/man7/populi.7
 @man man/man8/populi.8
 @bin sbin/populi

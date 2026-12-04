@@ -16,6 +16,7 @@ share files, the contract of scribe's `scribe-addons(5)`.
 | How it works and why | `docs/DESIGN.md` |
 | A site with members: the add-on, the pages, the web server, mail, add-ons | `man/populi.7` |
 | The program, its settings, its API | `man/populi.8` |
+| Setting up a provider: Stripe, Mailgun, the system's mail service | `man/populi-stripe.7`, `man/populi-mailgun.7`, `man/populi-sendmail.7` |
 | Pull requests, rules | `docs/CONTRIBUTING.md` |
 
 ## Layout

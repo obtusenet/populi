@@ -21,7 +21,7 @@ import (
 	"github.com/obtusenet/populi/internal/version"
 )
 
-// The mailgun provider (populi(8), MAIL): Mailgun's HTTP API.
+// The mailgun provider (populi-mailgun(7)): Mailgun's HTTP API.
 // A message is sent as populi built it (POST
 // /v3/<domain>/messages.mime), with tracking off unless asked for, and
 // its token as the variable scribe-token, which Mailgun gives back in

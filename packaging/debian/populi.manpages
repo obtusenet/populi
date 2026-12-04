@@ -1,4 +1,7 @@
 # Copyright (c) 2026 Obtuse Networking LLC
 # SPDX-License-Identifier: MIT
 man/populi.7
+man/populi-mailgun.7
+man/populi-sendmail.7
+man/populi-stripe.7
 man/populi.8

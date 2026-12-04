@@ -13,13 +13,15 @@ the MIT license (`LICENSE`), as the rest of populi is.
    change.  A change to the admin panel also needs `make admin-check`,
    and one to the pages' script (`members.js`) `make pages-check` (node
    and Playwright).  A change to payment also needs `make sandbox-check
-   STRIPE_KEY=...` against a Stripe sandbox set up as `populi(7)`,
-   PAYMENT, says.  If you touch a package, a web server example
+   STRIPE_KEY=...` against a Stripe sandbox set up as
+   `populi-stripe(7)` says.  If you touch a package, a web server example
    or the listener and have the boxes, run its target
    (`packaging/<system>/README.md`, `make web-servers-check`).
 3. **Update the documentation in the same change:** `man/populi.8` for
    the program, its settings and its API; `man/populi.7` for a site's
-   side (the add-on, the pages, the web server, mail); `README.md` for
+   side (the add-on, the pages, the web server, mail);
+   `man/populi-<provider>.7` for setting up a mail or payment provider
+   and its settings (a new provider gets a page of its own); `README.md` for
    what an administrator sees; `docs/DESIGN.md` when a rule or a reason
    changes.
 4. **Every file carries the license header** (`scripts/licensecheck.sh`).

@@ -17,7 +17,7 @@ import (
 	"github.com/obtusenet/populi/internal/version"
 )
 
-// The stripe payment provider (populi(8), PAYMENT): Stripe's API over
+// The stripe payment provider (populi-stripe(7)): Stripe's API over
 // plain HTTP, form-encoded, with the API version pinned.  A member pays
 // on Stripe Checkout (a subscription to the level's monthly price) and
 // manages the subscription on Stripe's customer portal (billing_portal

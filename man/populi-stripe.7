@@ -1,0 +1,242 @@
+.\" Copyright (c) 2026 Obtuse Networking LLC
+.\" SPDX-License-Identifier: MIT
+.Dd $Mdocdate$
+.Dt POPULI-STRIPE 7
+.Os
+.Sh NAME
+.Nm populi-stripe
+.Nd paid membership levels through Stripe
+.Sh DESCRIPTION
+With
+.Cm payment.provider : stripe ,
+a member pays for a paid level through Stripe: on Stripe's Checkout
+page the first time, and on Stripe's customer portal to change level or
+card, see their payments, or cancel.
+.Xr populi 8
+takes no card and keeps no price: it asks Stripe for the prices, sends
+the member to Stripe's pages, and reads what Stripe then says of the
+member's subscription.
+What a paid level is, and what members see, is in
+.Xr populi 7 ,
+PAYMENT.
+.Sh SETTING UP
+Set it up in a Stripe sandbox first, in order:
+.Bl -enum
+.It
+.Sy The products and prices .
+In the Dashboard's product catalogue, a product for each paid level,
+with one recurring monthly price.
+On the price, under its advanced options, the
+.Sy lookup key
+is the level's
+.Cm name ,
+as
+.Pa membership.yaml
+has it:
+.Ql supporter ,
+not
+.Ql Supporter .
+The product's description, when it has one, is shown under the level
+on the sign-up form and the account page, as well as on Stripe's own
+payment page; a change to it shows on the site within five minutes.
+A level that is not paid needs no product.
+To change a level's price later, make a new price on the same product
+and move the lookup key to it; members on the old price keep their
+level, which populi tells from the product, and pay the old price until
+they change.
+One product is one level: two levels sharing a product cannot be told
+apart.
+.It
+.Sy The customer portal ,
+in the Dashboard's billing settings:
+.Bl -bullet -compact
+.It
+Customers may update their payment methods and see their invoices.
+.It
+.Sy Switch plan
+on, with each paid level's product and its monthly price.
+.It
+.Sy Prorate subscription updates
+on, invoiced immediately: an upgrade is charged its difference at once.
+.It
+.Sy Manage downgrades :
+at the end of the billing period, so a member keeps what they paid for.
+.It
+.Sy Cancel subscription :
+at the end of the billing period.
+.It
+.Sy Pause subscription
+off: a paused subscription gives no level.
+.El
+.Pp
+The page populi sends a member back to is set per visit; the
+portal's own default link can stay empty.
+Its business name, terms and privacy links are the account's public
+details.
+.It
+.Sy Failed payments ,
+under revenue recovery: Stripe retries a failed renewal (Smart
+Retries: up to 8 times within 2 weeks) and then, as set there, cancels
+the subscription, marks it unpaid, or leaves it past due.
+Meanwhile the member keeps the level for
+.Cm payment.grace ,
+72 hours by default, after the end of the period paid for; then they
+read as the
+.Cm free
+level until a payment goes through.
+.It
+.Sy A restricted key ,
+on the Dashboard's API keys page
+.Pq Sy Create restricted key ,
+with these permissions and no others:
+.Bl -column "Checkout Sessions" "Write" -offset indent
+.It Customers Ta Write
+.It Checkout Sessions Ta Write
+.It Customer portal Ta Write
+.It Subscriptions Ta Write
+.It Prices Ta Read
+.It Products Ta Read
+.It Events Ta Read
+.El
+.Pp
+Keep it in
+.Pa /etc/populi/stripe.key ,
+owned by root, group scribe's user, mode 0640; it is never in the
+content repository.
+.It
+.Sy The site :
+.Cm paid : yes
+on the paid levels and a
+.Cm free
+level in
+.Pa membership.yaml ,
+committed; the
+.Cm payment
+section in
+.Pa populi.yaml
+.Pq Sx CONFIGURATION .
+.Ql populi check
+says the key's kind and mode, and warns of a paid level with no price;
+restart
+.Xr populi 8 .
+.It
+.Sy Try it :
+sign up for a paid level and pay with Stripe's test card,
+.Ql 4242 4242 4242 4242 ,
+any future date and any code; the account page shows the level and its
+renewal.
+Change level and cancel from
+.Sy Manage payment ;
+the panel's Payments section lists what Stripe said.
+.It
+.Sy Live :
+a sandbox's products, prices, portal and key do not carry over.
+Make them again in live mode, the same lookup keys, a live restricted
+key
+.Pq Ql rk_live_... ,
+and restart.
+Members' test subscriptions mean nothing live: Stripe does not know
+their sandbox customers, so they read as having no subscription, and
+populi makes each a new customer when they next pay.
+.El
+.Sh CONFIGURATION
+In
+.Pa populi.yaml
+.Pq Xr populi 8 ,
+CONFIGURATION:
+.Bd -literal -offset indent
+payment:
+  provider: stripe
+  grace: 72h
+  poll: 5m
+  stripe:
+    key_file: /etc/populi/stripe.key
+.Ed
+.Bl -tag -width Ds
+.It Cm payment.stripe.key_file
+The file holding the Stripe API key: a restricted key,
+.Ql rk_test_...
+in a sandbox or
+.Ql rk_live_... ,
+with the permissions
+.Sx SETTING UP
+lists.
+One others can read is refused, and so is a publishable key
+.Pq Ql pk_... ;
+a secret key
+.Pq Ql sk_...
+works, with a warning, since it can do anything in the account.
+.El
+.Pp
+.Cm payment.grace
+and
+.Cm payment.poll
+are the same for every provider
+.Pq Xr populi 8 .
+.Pp
+.Ql populi check
+says the provider, whether the key is restricted and of a sandbox
+.Pq test
+or live, the grace and the poll.
+.Sh HOW IT WORKS
+The prices are Stripe's.
+Each paid level has a product of its own, and a monthly price whose
+lookup key is the level's name;
+.Xr populi 8
+keeps no amounts and no price ids.
+It asks for the paid levels' prices, their products' descriptions with
+them, when a page wants them, and keeps the answer five minutes.
+A member's level is told from the product of their subscription's
+price, so a level's new price, its lookup key moved to it, leaves the
+members on the old price at their level.
+.Pp
+.Xr populi 8
+makes the member's customer in Stripe before their first payment, and
+a new one when Stripe no longer has it (deleted in the Dashboard, or a
+sandbox's after the key became a live one).
+Checkout is opened for that customer and the level's price; the
+customer portal for that customer, with the account page as the way
+back.
+.Pp
+Stripe's events (a renewal, a failed payment, a change of level, a
+cancel) are read every
+.Cm payment.poll ,
+each only as
+.Dq this customer's subscription changed :
+the subscription is then asked for again, in the API version
+.Xr populi 8
+pins, so an event missed, repeated or out of order does no harm.
+Stripe keeps its events 30 days; with none read yet, or the last one
+read gone,
+.Xr populi 8
+reads every member's subscription instead
+.Pq Ql populi payment sync .
+.Pp
+A member is at a paid level while their subscription is active,
+trialing, or past due within
+.Cm payment.grace
+of the end of the period paid for.
+A subscription cancelled at the period's end keeps the level until
+then, and the account page says until when.
+.Pp
+Deleting an account, or removing it in the panel, cancels its
+subscription at once, without a refund; refunds are made in Stripe's
+Dashboard.
+The panel links each paying member to their customer in the Dashboard.
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa /etc/populi/stripe.key
+The restricted key, root:scribe's group, 0640.
+.El
+.Sh SEE ALSO
+.Xr populi 7 ,
+.Xr populi 8
+.Pp
+Stripe's documentation: Checkout, the customer portal, restricted keys,
+and revenue recovery, at
+.Lk https://docs.stripe.com/ .
+.Sh CAVEATS
+Payments are being built, and tried only against Stripe's sandbox.
+.Pp
+Monthly prices only: a yearly price, or one with another interval, is
+not taken.

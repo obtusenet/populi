@@ -102,7 +102,9 @@ do-install:
 	# The sample configuration; @sample copies it to ${SYSCONFDIR}.
 	${INSTALL_DATA} ${WRKBUILD}/populi.yaml ${EXDIR}/populi.yaml
 	${INSTALL_MAN_DIR} ${PREFIX}/man/man7
-	${INSTALL_MAN} ${WRKSRC}/man/populi.7 ${PREFIX}/man/man7
+	${INSTALL_MAN} ${WRKSRC}/man/populi.7 ${WRKSRC}/man/populi-mailgun.7 \
+	    ${WRKSRC}/man/populi-sendmail.7 ${WRKSRC}/man/populi-stripe.7 \
+	    ${PREFIX}/man/man7
 	${INSTALL_MAN} ${WRKSRC}/man/populi.8 ${PREFIX}/man/man8
 
 .include "modules.inc"

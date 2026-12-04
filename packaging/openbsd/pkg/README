@@ -40,7 +40,7 @@ order; on OpenBSD:
    site's hooks/pre-publish.d and hooks/post-publish.d behind scribe's
    run-parts.
 
-6. Optionally, paid levels through Stripe (populi(7), PAYMENT): the
+6. Optionally, paid levels through Stripe (populi-stripe(7)): the
    products, prices and customer portal in Stripe's Dashboard, a
    restricted key, and the payment section of populi.yaml:
 

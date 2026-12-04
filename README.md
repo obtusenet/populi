@@ -192,7 +192,7 @@ subscription again.  The account page shows the paid level and when it
 renews or ends; the panel shows each member's payment and Stripe's
 events.
 
-Setting it up, in order (`populi(7)`, PAYMENT):
+Setting it up, in order (`populi-stripe(7)`):
 
 1. In Stripe, a product per paid level with a monthly price whose
    **lookup key** is the level's name.  The product's description is
@@ -200,11 +200,11 @@ Setting it up, in order (`populi(7)`, PAYMENT):
 2. The customer portal: switch plan (the paid levels' prices), prorate
    and invoice immediately, downgrades and cancels at the end of the
    billing period.
-3. A restricted key with the permissions `populi(8)` lists, in
+3. A restricted key with the permissions `populi-stripe(7)` lists, in
    `/etc/populi/stripe.key` (root:_scribe 0640).
 4. `paid: yes` and `free:` in `membership.yaml`; the `payment:` section
    in `populi.yaml`; `populi check`; restart.
-`populi(8)`, PAYMENT.
+`populi-stripe(7)`.
 
 ### Administration
 
@@ -241,6 +241,7 @@ for its paths).  The database stays where it is.
 |---|---|
 | A site with members: setting up, the add-on, the pages, the web server, mail, add-ons | `man/populi.7` |
 | The program, its settings, its API | `man/populi.8` |
+| Setting up a provider: Stripe, Mailgun, the system's mail service | `man/populi-stripe.7`, `man/populi-mailgun.7`, `man/populi-sendmail.7` |
 | How it works and why | `docs/DESIGN.md` |
 | The add-on contract it keeps | scribe's `scribe-addons(5)` |
 
