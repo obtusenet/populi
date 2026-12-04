@@ -12,7 +12,9 @@ the MIT license (`LICENSE`), as the rest of populi is.
    scribe: `SCRIBE=/path/to/scribe`) must pass.  Add a test for what you
    change.  A change to the admin panel also needs `make admin-check`,
    and one to the pages' script (`members.js`) `make pages-check` (node
-   and Playwright).  If you touch a package, a web server example
+   and Playwright).  A change to payment also needs `make sandbox-check
+   STRIPE_KEY=...` against a Stripe sandbox set up as `populi(7)`,
+   PAYMENT, says.  If you touch a package, a web server example
    or the listener and have the boxes, run its target
    (`packaging/<system>/README.md`, `make web-servers-check`).
 3. **Update the documentation in the same change:** `man/populi.8` for

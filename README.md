@@ -47,6 +47,7 @@ make vet
 make e2e          # with a real scribe: SCRIBE=/path/to/scribe
 make admin-check  # the admin panel in a headless browser (Playwright)
 make pages-check  # the pages' script in a headless browser (Playwright)
+make sandbox-check STRIPE_KEY=file  # payment against a Stripe sandbox, on Stripe's pages
 make sbom         # sbom.spdx.json and THIRD-PARTY-NOTICES, after a dependency changes
 make release VERSION=x.y.z
 ```

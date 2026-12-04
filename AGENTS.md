@@ -49,6 +49,7 @@ make vet
 make e2e           # with a real scribe (SCRIBE=...); skipped without one
 make admin-check   # the admin panel in a headless browser (Playwright)
 make pages-check   # the pages' script, members.js, likewise
+make sandbox-check STRIPE_KEY=file   # payment against a real Stripe sandbox
 ```
 
 The package targets (`make pkg-openbsd`, `pkg-freebsd`, `pkg-debian`,
