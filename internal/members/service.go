@@ -640,6 +640,7 @@ type paymentOut struct {
 	Status      string `json:"status"`
 	Level       string `json:"level"`
 	PaidThrough string `json:"paid_through,omitempty"`
+	Ends        string `json:"ends,omitempty"`
 }
 
 func paymentOf(b Billing) *paymentOut {
@@ -649,6 +650,9 @@ func paymentOf(b Billing) *paymentOut {
 	p := &paymentOut{Provider: b.Provider, Status: b.Status, Level: b.Level}
 	if !b.PaidThrough.IsZero() {
 		p.PaidThrough = stamp(b.PaidThrough)
+	}
+	if !b.Ends.IsZero() {
+		p.Ends = stamp(b.Ends)
 	}
 	return p
 }
@@ -665,6 +669,9 @@ type meOut struct {
 	Member   *memberOut  `json:"member"`
 	Levels   []levelOut  `json:"levels"`
 	License  *licenseOut `json:"license"`
+	// Payments is the payment provider's name, or "" for a site that
+	// takes no payments: whether the pages offer to pay.
+	Payments string `json:"payments"`
 	// Addons are the add-ons whose settings the manage page shows, for
 	// an active member; empty otherwise.
 	Addons []addonOut `json:"addons"`
@@ -675,6 +682,9 @@ type meOut struct {
 // it is still 200, with signed_in false, so a page can offer to sign in.
 func (s *Service) handleMe(w http.ResponseWriter, r *http.Request, site Site) {
 	out := meOut{Levels: []levelOut{}, Addons: []addonOut{}}
+	if s.PayProvider != nil {
+		out.Payments = s.PayProvider.Name()
+	}
 	for _, l := range site.Access {
 		out.Levels = append(out.Levels, levelOut{l.Name, l.Label, l.Paid})
 	}

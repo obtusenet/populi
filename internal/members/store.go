@@ -94,6 +94,9 @@ type Billing struct {
 	Level string
 	// PaidThrough is the end of the period paid for; zero for none.
 	PaidThrough time.Time
+	// Ends is when a subscription the member cancelled ends; zero when
+	// it renews.
+	Ends time.Time
 }
 
 // Grant is a paid level given by an administrator, without payment.
@@ -199,6 +202,7 @@ var migrations = []string{
 	// provider's events read (kept once each) and their cursor.
 	`ALTER TABLE members ADD COLUMN pay_status TEXT NOT NULL DEFAULT '';
 	ALTER TABLE members ADD COLUMN pay_level   TEXT NOT NULL DEFAULT '';
+	ALTER TABLE members ADD COLUMN pay_ends    TEXT;
 	ALTER TABLE members ADD COLUMN grant_level TEXT NOT NULL DEFAULT '';
 	ALTER TABLE members ADD COLUMN grant_by    TEXT NOT NULL DEFAULT '';
 	ALTER TABLE members ADD COLUMN grant_at    TEXT;
@@ -345,17 +349,17 @@ const cols = `id, email, name, level, state, license_version, license_answer, ma
 	COALESCE(license_answered_at, ''), COALESCE(delete_requested_at, ''),
 	mail_state, COALESCE(mail_state_at, ''),
 	COALESCE(provider, ''), COALESCE(provider_customer, ''), COALESCE(provider_subscription, ''),
-	pay_status, pay_level, COALESCE(paid_through, ''),
+	pay_status, pay_level, COALESCE(paid_through, ''), COALESCE(pay_ends, ''),
 	grant_level, grant_by, COALESCE(grant_at, '')`
 
 func scan(row interface{ Scan(...any) error }) (Member, error) {
 	var m Member
-	var created, seen, licensed, deleted, paid, mailAt, granted string
+	var created, seen, licensed, deleted, paid, ends, mailAt, granted string
 	b, g := &m.Billing, &m.Grant
 	err := row.Scan(&m.ID, &m.Email, &m.Name, &m.Level, &m.State, &m.LicenseVersion, &m.LicenseAnswer,
 		&m.MailPosts, &m.UnsubscribeKey, &created, &seen, &licensed, &deleted,
 		&m.MailState, &mailAt,
-		&b.Provider, &b.Customer, &b.Subscription, &b.Status, &b.Level, &paid,
+		&b.Provider, &b.Customer, &b.Subscription, &b.Status, &b.Level, &paid, &ends,
 		&g.Level, &g.By, &granted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, ErrNoMember
@@ -368,6 +372,7 @@ func scan(row interface{ Scan(...any) error }) (Member, error) {
 	m.LicenseAt = parseTime(licensed)
 	m.DeleteAt = parseTime(deleted)
 	m.Billing.PaidThrough = parseTime(paid)
+	m.Billing.Ends = parseTime(ends)
 	m.MailStateAt = parseTime(mailAt)
 	m.Grant.At = parseTime(granted)
 	return m, nil
@@ -580,13 +585,16 @@ func (s *Store) ByCustomer(ctx context.Context, provider, customer string) (Memb
 // SetBilling records what the payment provider said of a member's
 // subscription, replacing what it said before.
 func (s *Store) SetBilling(ctx context.Context, email string, b Billing) error {
-	var paid any
+	var paid, ends any
 	if !b.PaidThrough.IsZero() {
 		paid = stamp(b.PaidThrough)
 	}
+	if !b.Ends.IsZero() {
+		ends = stamp(b.Ends)
+	}
 	err := s.update(ctx, `UPDATE members SET provider = ?, provider_customer = ?, provider_subscription = ?,
-		pay_status = ?, pay_level = ?, paid_through = ? WHERE email = ?`,
-		b.Provider, b.Customer, b.Subscription, b.Status, b.Level, paid, NormalizeEmail(email))
+		pay_status = ?, pay_level = ?, paid_through = ?, pay_ends = ? WHERE email = ?`,
+		b.Provider, b.Customer, b.Subscription, b.Status, b.Level, paid, ends, NormalizeEmail(email))
 	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed") {
 		return fmt.Errorf("members: %s customer %s is another member's", b.Provider, b.Customer)
 	}

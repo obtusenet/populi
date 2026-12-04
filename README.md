@@ -46,6 +46,7 @@ make test         # Go tests, the hooks, the shell examples, license headers
 make vet
 make e2e          # with a real scribe: SCRIBE=/path/to/scribe
 make admin-check  # the admin panel in a headless browser (Playwright)
+make pages-check  # the pages' script in a headless browser (Playwright)
 make sbom         # sbom.spdx.json and THIRD-PARTY-NOTICES, after a dependency changes
 make release VERSION=x.y.z
 ```
@@ -189,7 +190,9 @@ when an administrator gave it in the panel; otherwise they read as the
 free level.  The API takes a payment, the return from it and the
 portal; `populi serve` reads Stripe's events (renewals, changes,
 cancels) and `populi payment sync` reads every subscription again.  The
-pages' script comes next.
+sign-in page shows the prices and goes on to pay; the account page
+shows the paid level, when it renews or ends, and opens Stripe's
+portal; the panel shows each member's payment and Stripe's events.
 `populi(8)`, PAYMENT.
 
 ### Administration

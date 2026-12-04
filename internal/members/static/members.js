@@ -24,6 +24,12 @@
 // (membership.yaml register); without it, signet's /register.  It speaks
 // only to the site's own host, and writes no HTML it is given: every
 // word on the page is set as text.
+//
+// On a site that takes payments (populi(8), PAYMENT), a paid level is
+// paid for on the provider's page, which sends the member back to the
+// manage page with ?paid=<session>; the script then asks the service
+// to check the payment, and opens the level.  A subscription is changed
+// or cancelled on the provider's page (Manage payment).
 (function () {
   'use strict'
   var me = document.currentScript
@@ -114,6 +120,79 @@
     for (var i = 0; i < info.levels.length; i++) if (info.levels[i].name === name) return info.levels[i].label || name
     return name
   }
+  function levelOf(info, name) {
+    for (var i = 0; i < info.levels.length; i++) if (info.levels[i].name === name) return info.levels[i]
+    return null
+  }
+  function isPaid(info, name) {
+    var l = levelOf(info, name)
+    return !!(l && l.paid)
+  }
+  function day(stamp) {
+    var d = stamp ? new Date(stamp) : null
+    return d && !isNaN(d) ? d.toLocaleDateString(document.documentElement.lang || undefined) : ''
+  }
+
+  // --- payment ------------------------------------------------------------------
+
+  // The paid levels' prices, asked once a page: {level: price}.
+  var priceList = null
+  function prices() {
+    if (!priceList) {
+      priceList = get('prices').then(function (data) {
+        var out = {}
+        ;(data.prices || []).forEach(function (pr) {
+          out[pr.level] = pr
+        })
+        return out
+      })
+    }
+    return priceList
+  }
+  // A price as the reader's language writes it: "$2.00 a month".  The
+  // amount is in the currency's smallest unit.
+  function money(pr) {
+    var text
+    try {
+      var f = new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'currency', currency: String(pr.currency).toUpperCase() })
+      text = f.format(pr.amount / Math.pow(10, f.resolvedOptions().maximumFractionDigits))
+    } catch (e) {
+      text = pr.amount + ' ' + pr.currency
+    }
+    return text + (pr.interval ? ' a ' + pr.interval : '')
+  }
+  // A subscription that gives its level now (past due: the payment is
+  // being tried again).
+  function paying(m) {
+    var pay = m.payment
+    return !!(pay && pay.level && (pay.status === 'active' || pay.status === 'trialing' || pay.status === 'past_due'))
+  }
+  // Off to the provider's page to pay for a level; a member who has a
+  // subscription changes it on the provider's management page instead.
+  function payFor(level, line) {
+    say(line, 'Going to the payment page…')
+    return post('pay', { level: level })
+      .then(function (data) {
+        location.assign(data.url)
+      })
+      .catch(function (e) {
+        if (e.status === 409) return managePayment(line)
+        say(line, e.status ? e.message : notAnswering, true)
+        throw e
+      })
+  }
+  function managePayment(line) {
+    say(line, 'Going to the payment page…')
+    return post('pay/portal', {})
+      .then(function (data) {
+        location.assign(data.url)
+      })
+      .catch(function (e) {
+        say(line, e.status ? e.message : notAnswering, true)
+        throw e
+      })
+  }
+
   function signInURL(back) {
     return signet + '/login?referrer=' + encodeURIComponent(back)
   }
@@ -158,7 +237,8 @@
     }
     if (m) {
       box.append(
-        p('You are signed in as ' + info.email + ', a member at the ' + levelLabel(info, m.level) + ' level.'),
+        p('You are signed in as ' + info.email + (m.level ? ', a member at the ' + levelLabel(info, m.level) + ' level.' : ', a member.')),
+        unpaidNote(info, m) || '',
         el('p', { class: 'membership-actions' }, [link(referrer ? 'Go on to the page' : 'Your membership', onward())])
       )
       return
@@ -175,11 +255,24 @@
       el('p', {}, [el('label', { for: 'membership-name', text: 'Your name' }), name])
     )
     var levels = el('fieldset', {}, [el('legend', { text: 'Level' })])
+    var submit = el('button', { type: 'submit', class: 'membership-button primary', text: 'Become a member' })
     info.levels.forEach(function (l, i) {
       var id = 'membership-level-' + i
       var r = el('input', { type: 'radio', name: 'level', id: id, value: l.name })
       if (i === 0) r.checked = true
-      levels.append(el('p', {}, [r, el('label', { for: id, text: (l.label || l.name) + (l.paid ? ' (paid)' : '') })]))
+      var label = el('label', { for: id, text: (l.label || l.name) + (l.paid ? ' (paid)' : '') })
+      r.addEventListener('change', function () {
+        submit.textContent = l.paid && info.payments ? 'Become a member and pay' : 'Become a member'
+      })
+      if (i === 0 && l.paid && info.payments) submit.textContent = 'Become a member and pay'
+      levels.append(el('p', {}, [r, label]))
+      if (l.paid && info.payments) {
+        prices()
+          .then(function (ps) {
+            label.textContent = (l.label || l.name) + (ps[l.name] ? ', ' + money(ps[l.name]) : ' (paid)')
+          })
+          .catch(function () {})
+      }
     })
     form.append(levels)
     var accept = null
@@ -195,7 +288,7 @@
     var mail = el('input', { type: 'checkbox', id: 'membership-mail' })
     form.append(
       el('p', {}, [mail, el('label', { for: 'membership-mail', text: 'Mail me when the site publishes something I can read' })]),
-      el('p', {}, [el('button', { type: 'submit', class: 'membership-button primary', text: 'Become a member' })]),
+      el('p', {}, [submit]),
       line
     )
     form.addEventListener('submit', function (ev) {
@@ -210,8 +303,12 @@
         license: info.license ? info.license.version : '',
         mail: mail.checked,
       })
-        .then(function () {
-          location.assign(onward())
+        .then(function (data) {
+          if (!data.pay) return location.assign(onward())
+          // A paid level: a member now, the level once paid.
+          return payFor(chosen.value, line).catch(function () {
+            line.append(' ', link('Your membership', cfg.manage || '/'))
+          })
         })
         .catch(function (e) {
           say(line, e.status ? e.message : notAnswering, true)
@@ -251,8 +348,113 @@
     )
   }
 
+  // A member who chose a paid level and has not paid for it: a line
+  // saying so, or null.
+  function unpaidNote(info, m) {
+    if (!info.payments || !m.chosen || m.chosen === m.level || !isPaid(info, m.chosen) || paying(m) || m.granted) return null
+    return p('You chose the ' + levelLabel(info, m.chosen) + ' level, which opens once it is paid for.', [' ', link('Pay for it', cfg.manage || '/')])
+  }
+
+  // The member's paid level: what they pay for and until when, or what
+  // they may pay for.
+  function paymentSection(info, m) {
+    var sec = el('section', { class: 'membership-payment' }, [el('h2', { text: 'Payment' })])
+    var line = status()
+    var pay = m.payment
+    if (m.granted) {
+      sec.append(p('Your level, ' + levelLabel(info, m.level) + ', was given to you by the site’s administrator.'))
+    }
+    if (paying(m)) {
+      var what = levelLabel(info, pay.level)
+      if (pay.status === 'past_due') {
+        sec.append(p('The last payment for the ' + what + ' level did not go through. Update your card to keep the level.'))
+      } else if (pay.ends) {
+        sec.append(p('You have cancelled the ' + what + ' level. It stays yours until ' + day(pay.ends) + '.'))
+      } else {
+        sec.append(p('You pay for the ' + what + ' level. It renews on ' + day(pay.paid_through) + '.'))
+      }
+    } else if (!m.granted) {
+      if (pay && pay.status) sec.append(p('Your paid level has ended.'))
+      var paid = info.levels.filter(function (l) {
+        return l.paid
+      })
+      // The level they chose first.
+      paid.sort(function (a, b) {
+        return (b.name === m.chosen) - (a.name === m.chosen)
+      })
+      var list = el('ul', { class: 'membership-prices' })
+      sec.append(p(m.chosen && isPaid(info, m.chosen) ? 'You chose the ' + levelLabel(info, m.chosen) + ' level, which opens once it is paid for.' : 'These levels are paid for by the month:'), list)
+      prices()
+        .then(function (ps) {
+          paid.forEach(function (l) {
+            var pr = ps[l.name]
+            if (!pr) return
+            var b = button(
+              'Pay for ' + (l.label || l.name),
+              function () {
+                b.disabled = true
+                payFor(l.name, line).catch(function () {
+                  b.disabled = false
+                })
+              },
+              l.name === m.chosen ? 'primary' : ''
+            )
+            list.append(el('li', {}, [(l.label || l.name) + ', ' + money(pr) + ' ', b]))
+          })
+          if (!list.childNodes.length) list.replaceWith(p('No level can be paid for just now.'))
+        })
+        .catch(function (e) {
+          say(line, e.status ? e.message : notAnswering, true)
+        })
+    }
+    if (pay) {
+      var manage = button('Manage payment', function () {
+        manage.disabled = true
+        managePayment(line).catch(function () {
+          manage.disabled = false
+        })
+      })
+      sec.append(
+        el('p', { class: 'membership-actions' }, [manage]),
+        p('Change your level or your card, see your payments, or cancel, on the payment provider’s page.')
+      )
+    }
+    sec.append(line)
+    return sec
+  }
+
+  // Back from the provider's page: have the service check the payment,
+  // then show the page again with what it said.
+  function paidReturn(box, info, session) {
+    var q = new URLSearchParams(location.search)
+    q.delete('paid')
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash)
+    box.replaceChildren(p('Checking your payment…'))
+    var notice
+    return post('pay/done', { session: session })
+      .then(function (data) {
+        notice = data.level ? 'Thank you. You are now a member at the ' + levelLabel(info, data.level) + ' level.' : 'Thank you. Your payment is recorded.'
+      })
+      .catch(function (e) {
+        notice = e.status === 409 ? 'The payment is not complete yet. If you paid, your level opens within a few minutes.' : e.status ? e.message : notAnswering
+      })
+      .then(function () {
+        return get('me')
+      })
+      .then(function (now) {
+        box.replaceChildren()
+        managePage(box, now, notice)
+      })
+      .catch(function () {
+        box.replaceChildren(p(notice || notAnswering), p(notAnswering))
+      })
+  }
+
   // manage: the member's own page.
-  function managePage(box, info) {
+  function managePage(box, info, notice) {
+    var session = new URLSearchParams(location.search).get('paid')
+    if (session && info.signed_in && info.payments) return paidReturn(box, info, session)
+    if (notice) box.append(el('p', { class: 'membership-status', role: 'status', text: notice }))
     if (!info.signed_in) {
       box.append(p('Sign in to see your membership.'), el('p', {}, [link('Sign in', signInURL(location.pathname))]))
       return
@@ -269,16 +471,19 @@
       box.append(p('This account (' + info.email + ') has asked to be deleted. It reads nothing and gets no mail.'))
       return
     }
-    var since = m.since ? new Date(m.since) : null
     box.append(
       el('dl', { class: 'membership-facts' }, [
         el('dt', { text: 'Name' }), el('dd', { text: m.name }),
         el('dt', { text: 'Email' }), el('dd', { text: info.email }),
-        el('dt', { text: 'Level' }), el('dd', { text: levelLabel(info, m.level) }),
+        el('dt', { text: 'Level' }), el('dd', { text: m.level ? levelLabel(info, m.level) : 'None yet' }),
         el('dt', { text: 'Member since' }),
-        el('dd', { text: since && !isNaN(since) ? since.toLocaleDateString(document.documentElement.lang || undefined) : '' }),
+        el('dd', { text: day(m.since) }),
       ])
     )
+    var anyPaid = info.levels.some(function (l) {
+      return l.paid
+    })
+    if ((info.payments && anyPaid) || m.payment || m.granted) box.append(paymentSection(info, m))
     if (info.license) {
       box.append(
         el('h2', { text: 'License' }),
@@ -481,8 +686,13 @@
       box.append(p('This account has asked to be deleted, so it reads no members’ pages.'))
     } else if (info.license && !m.license) {
       box.append(p('The members’ pages open again once you accept the license as it is now.'), el('p', {}, [link('Read and answer it', info.license.url + '?referrer=' + encodeURIComponent(back))]))
+    } else if (unpaidNote(info, m)) {
+      box.append(p('The page you asked for may be in the level you chose.'), unpaidNote(info, m))
     } else {
-      box.append(p('Your membership, at the ' + levelLabel(info, m.level) + ' level, does not include the page you asked for.'), el('p', {}, [link('Your membership', cfg.manage || '/')]))
+      box.append(
+        p((m.level ? 'Your membership, at the ' + levelLabel(info, m.level) + ' level, does not include' : 'Your membership does not include') + ' the page you asked for.' + (info.payments && !paying(m) ? ' A paid level may: see your membership.' : '')),
+        el('p', {}, [link('Your membership', cfg.manage || '/')])
+      )
     }
   }
 

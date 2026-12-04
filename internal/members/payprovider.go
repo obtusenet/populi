@@ -79,6 +79,9 @@ var ErrCursorGone = errors.New("payment: the last event read is no longer kept b
 type PayProvider interface {
 	// Name is the provider's name, as payment.provider says it.
 	Name() string
+	// CustomerURL is the address of the customer on the provider's own
+	// site, for the administrator; "" when there is none.
+	CustomerURL(customer string) string
 	// Prices answers the prices of those levels that have one, by
 	// level.
 	Prices(ctx context.Context, levels []string) (map[string]Price, error)

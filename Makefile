@@ -10,7 +10,7 @@ OBSDBOX ?=
 FBSDBOX ?=
 need = @test -n "$(1)" || { echo "$(2) is not set: give $(2)=user@host or set it in local.mk" >&2; exit 1; }
 
-.PHONY: build test vet e2e admin-check all clean sbom vuln distfile check-dist release \
+.PHONY: build test vet e2e admin-check pages-check all clean sbom vuln distfile check-dist release \
 	pkg-openbsd pkg-freebsd pkg-debian debian-check web-servers-check \
 	web-servers-check-openbsd web-servers-check-freebsd web-servers-check-debian
 
@@ -39,6 +39,11 @@ e2e: build
 # (PLAYWRIGHT=/path/to/playwright/index.mjs).
 admin-check: build
 	node scripts/admin-check.mjs $(BIN)
+
+# The pages' script, members.js, in a headless browser, the member
+# service's answers stubbed.  Needs node and Playwright, as admin-check.
+pages-check:
+	node scripts/pages-check.mjs internal/members/static/members.js
 
 # The bill of materials: sbom.spdx.json and THIRD-PARTY-NOTICES, from
 # the vendored modules.  Run it after a dependency or the version

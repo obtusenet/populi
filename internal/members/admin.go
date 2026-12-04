@@ -100,6 +100,8 @@ func (s *Service) adminRoute(w http.ResponseWriter, r *http.Request, site Site, 
 		s.adminList(w, r, site, who)
 	case rest == "api/mail" && r.Method == http.MethodGet:
 		s.adminMail(w, r)
+	case rest == "api/payments" && r.Method == http.MethodGet:
+		s.adminPayments(w, r)
 	case strings.HasPrefix(rest, "api/") && r.Method == http.MethodPost:
 		if msg := sameSiteJSON(r); msg != "" {
 			writeErr(w, http.StatusForbidden, msg)
@@ -170,6 +172,8 @@ type adminMember struct {
 	GrantBy string      `json:"grant_by,omitempty"`
 	GrantAt string      `json:"grant_at,omitempty"`
 	Payment *paymentOut `json:"payment,omitempty"`
+	// PaymentURL is the member's customer on the provider's site.
+	PaymentURL string `json:"payment_url,omitempty"`
 }
 
 func (s *Service) adminList(w http.ResponseWriter, r *http.Request, site Site, who string) {
@@ -209,6 +213,9 @@ func (s *Service) adminList(w http.ResponseWriter, r *http.Request, site Site, w
 		}
 		a.Reads = site.LevelOf(m, s.now(), GraceOf(s.Payment))
 		a.Payment = paymentOf(m.Billing)
+		if s.PayProvider != nil && m.Billing.Provider == s.PayProvider.Name() && m.Billing.Customer != "" {
+			a.PaymentURL = s.PayProvider.CustomerURL(m.Billing.Customer)
+		}
 		if m.Grant.Level != "" {
 			a.Grant, a.GrantBy, a.GrantAt = m.Grant.Level, m.Grant.By, stamp(m.Grant.At)
 		}
@@ -218,9 +225,13 @@ func (s *Service) adminList(w http.ResponseWriter, r *http.Request, site Site, w
 	for _, l := range site.Access {
 		levels = append(levels, levelOut{l.Name, l.Label, l.Paid})
 	}
+	payments := ""
+	if s.PayProvider != nil {
+		payments = s.PayProvider.Name()
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"site": site.Title, "admin": who, "members": out, "levels": levels,
-		"license": site.Membership.License != "",
+		"license": site.Membership.License != "", "payments": payments,
 	})
 }
 
@@ -314,6 +325,33 @@ func (s *Service) adminChange(w http.ResponseWriter, r *http.Request, site Site,
 	}
 	s.logf("populi: admin %s: %s %s%s", who, what, email, map[bool]string{true: " to " + in.Level, false: ""}[in.Level != "" && (what == "level" || what == "add")])
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// adminPayments answers the payment provider's latest events, as the
+// poller kept them, for the panel's Payments section.
+func (s *Service) adminPayments(w http.ResponseWriter, r *http.Request) {
+	evs, err := s.Store.PayEvents(r.Context(), 100)
+	if err != nil {
+		s.logf("populi: database: %v", err)
+		writeErr(w, http.StatusServiceUnavailable, "the member database cannot answer now")
+		return
+	}
+	type eventOut struct {
+		At     string `json:"at"`
+		ID     string `json:"id"`
+		Type   string `json:"type"`
+		Email  string `json:"email"`
+		Detail string `json:"detail"`
+	}
+	out := []eventOut{}
+	for _, e := range evs {
+		out = append(out, eventOut{stamp(e.At), e.ID, e.Type, e.Email, e.Detail})
+	}
+	provider := ""
+	if s.PayProvider != nil {
+		provider = s.PayProvider.Name()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"provider": provider, "events": out})
 }
 
 // adminMail answers the mail queue's latest messages and the latest

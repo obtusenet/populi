@@ -457,10 +457,11 @@ Who is signed in and as what member, and what a page needs to offer:
             "mail_state", "mail_state_at",
             "license", "license_declined",
             "payment": {"provider", "status", "level",
-                        "paid_through"},
+                        "paid_through", "ends"},
             "granted"} | null,
  "levels": [{"name", "label", "paid"}],
  "license": {"url", "version"} | null,
+ "payments": "stripe" | "",
  "addons": [{"name", "label", "settings"}]}
 .Ed
 .Pp
@@ -473,6 +474,11 @@ the level they chose or were given.
 .Cm payment
 is what the payment provider last said of their subscription, for a
 member who has paid or begun to;
+.Cm ends
+is when a subscription the member cancelled ends, absent while it
+renews.
+.Cm payments
+is the payment provider, or empty on a site that takes no payments.
 .Cm granted
 is true when an administrator gave them a paid level.
 .Cm member.license
@@ -683,7 +689,17 @@ the level the member reads as now
 a paid level an administrator gave
 .Pq Li grant , grant_by , grant_at ,
 and what the payment provider said of their subscription
-.Pq Li payment .
+.Pq Li payment ,
+with the customer on the provider's own site
+.Pq Li payment_url ,
+Stripe's Dashboard; and the payment provider, or empty
+.Pq Li payments .
+.It GET Pa payments
+The payment provider and the latest 100 of its events the service
+read
+.Pq Li at , id , type , email , detail :
+the member, empty for a customer who is no member here, and what their
+subscription said once read again.
 .It GET Pa mail
 The provider, the latest 100 messages
 .Pq Li slug , title , email , state , attempts , provider , error , queued , sent
@@ -937,9 +953,10 @@ in the region chosen; the site's privacy page should say that members'
 addresses go to it.
 .Sh PAYMENT
 Being built: this release takes a payment and the member's return
-from it, opens the portal, cancels a leaving member's subscription and
-reads the changes made at the provider; the pages' script does not yet
-offer to pay.
+from it, opens the portal, cancels a leaving member's subscription,
+reads the changes made at the provider, and the pages and the panel
+show and offer them
+.Pq Xr populi 7 , THE PAGES .
 .Pp
 The prices are the provider's.
 Each paid level has a product of its own in Stripe, and a monthly price
@@ -1027,5 +1044,5 @@ the Stripe restricted key, root:_scribe, mode 0640
 .Xr scribe-serve 8 ,
 .Xr sendmail 8
 .Sh CAVEATS
-Payments are being built: the pages' script does not yet offer to pay
+Payments are being built, and tried only against Stripe's sandbox
 .Pq Sx PAYMENT .

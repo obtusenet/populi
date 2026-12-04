@@ -144,7 +144,8 @@ member service, page by page, whether the session's level reaches it.
 
 ## Payment
 
-Not built yet: this is the design for populi 0.2.0, Stripe first.
+Being built for populi 0.2.0, Stripe first: all of this but the
+sandbox trials is in place.
 
 - **The provider hosts the money.**  The card form is Stripe's
   Checkout and the subscription's management (a new card, another
@@ -189,6 +190,12 @@ Not built yet: this is the design for populi 0.2.0, Stripe first.
   the page posts the session's id; populi fetches the session from
   Stripe and records it only if it is this member's and complete.  The
   member has the level at once, without waiting for a poll.
+- **The pages show facts; the provider's pages change them.**  The
+  account page says what the member pays for and until when, as last
+  read, and offers to pay or to open the provider's portal; nothing in
+  populi's pages changes a subscription.  The panel shows the same facts
+  for every member, the customer at the provider and the events read,
+  so an administrator can see why a member reads as they do.
 - **populi makes the provider's customer**, one per member, before the
   first payment: the member and the customer are tied by id, not by an
   address that can change, and a test can make the customer on one of

@@ -361,11 +361,17 @@ service says of the reader:
 Signed out: a link to sign in at signet, coming back here, and one to
 create an account (signet mails a link to finish it).
 Signed in and not a member: the form to become one, with a name, a
-level, the license to accept, and mail on or off; then on to the page
-the reader was sent from, or the
+level (a paid level with its price, when the site takes payments),
+the license to accept, and mail on or off; then on to the page the
+reader was sent from, or the
 .Cm manage
 page.
-A member is told they are one.
+A paid level is paid for next, on the payment provider's page, which
+sends the member back to the
+.Cm manage
+page.
+A member is told they are one, and that a paid level they chose opens
+once paid for.
 .It Cm signout
 A button that signs out at signet.
 .It Cm manage
@@ -374,10 +380,22 @@ to answer; mail on or off, and whether mail to their address bounced or
 was reported as spam, with a button to have it sent again; links to
 change the password and to sign out; the sections of add-ons; and
 deleting the account, asked twice.
+On a site that takes payments, a
+.Sy Payment
+section: the paid level and when it renews, or that it was cancelled
+and when it ends, or that a payment failed; a level given by an
+administrator; otherwise the paid levels with their prices, each with a
+button to pay for it.
+.Sy Manage payment
+opens the provider's page, where the member changes level or card,
+sees their payments, or cancels.
+Back from paying, the page has the service check the payment and says
+what it opened.
 .It Cm subscribe
 Why the page the reader asked for did not open: not signed in, not a
-member, the license not accepted, or a level that does not include it;
-and what to do.
+member, the license not accepted, a paid level chosen and not yet paid
+for, or a level that does not include it (a paid level may); and what
+to do.
 .It Cm license
 For a member, buttons to accept or decline it as it is now.
 .El
@@ -794,5 +812,5 @@ did, so the web server's configuration does not change.
 .Xr scribe-hooks 8 ,
 .Xr scribe-serve 8
 .Sh CAVEATS
-Payments are being built
+Payments are being built, and tried only against Stripe's sandbox
 .Pq Xr populi 8 , PAYMENT .

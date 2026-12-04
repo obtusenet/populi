@@ -175,6 +175,10 @@ try {
     await status.filter({ hasText: 'now at VIP' }).waitFor()
     const ann = (await list()).find((m) => m.email === 'ann@example.com')
     want(ann.grant === 'vip' && ann.reads === 'vip', 'a paid level given in the panel is a grant, and the member reads as it')
+    const pay = page.locator('tr[data-email="ann@example.com"] td.pay')
+    await pay.filter({ hasText: 'Given by' }).waitFor()
+    want(/Given by boss@editors\.test/.test(await pay.innerText()), 'the Payment column says who gave it')
+    want(!(await page.locator('#payments').isVisible()), 'no Payments section on a site that takes none')
   })
 
   await step('adding a member', async () => {

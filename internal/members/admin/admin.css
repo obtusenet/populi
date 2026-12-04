@@ -30,5 +30,6 @@ form p label { display: inline-block; min-width: 5rem; }
 .missing { font-weight: 600; }
 h3 { font-size: 1rem; margin: 1.25rem 0 .4rem; }
 td.mail button { display: block; margin-top: .3rem; }
+td.pay { min-width: 12rem; }
 td.why { overflow-wrap: anywhere; max-width: 28rem; }
 .empty td { color: var(--quiet); }

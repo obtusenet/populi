@@ -28,7 +28,7 @@
     <h2 id="members-h">Members</h2>
     <p><label for="filter">Find</label> <input id="filter" type="search" autocomplete="off" placeholder="name or address"></p>
     <div class="scroll"><table id="members">
-      <thead><tr><th scope="col">Name</th><th scope="col">Address</th><th scope="col">Level</th><th scope="col">State</th><th scope="col">Since</th><th scope="col">Last seen</th><th scope="col">Mail</th><th scope="col" id="license-col">License</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+      <thead><tr><th scope="col">Name</th><th scope="col">Address</th><th scope="col">Level</th><th scope="col" id="pay-col">Payment</th><th scope="col">State</th><th scope="col">Since</th><th scope="col">Last seen</th><th scope="col">Mail</th><th scope="col" id="license-col">License</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
       <tbody></tbody>
     </table></div>
     <p id="count" class="quiet"></p>
@@ -44,6 +44,14 @@
     <h3 id="bounces-h">Bounces and complaints</h3>
     <div class="scroll"><table id="bounces" aria-labelledby="bounces-h">
       <thead><tr><th scope="col">When</th><th scope="col">Address</th><th scope="col">Kind</th><th scope="col">From</th><th scope="col">What it said</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+  <section id="payments" aria-labelledby="payments-h" hidden>
+    <h2 id="payments-h">Payments</h2>
+    <p id="payments-how" class="quiet"></p>
+    <div class="scroll"><table id="pay-events" aria-labelledby="payments-h">
+      <thead><tr><th scope="col">When</th><th scope="col">Member</th><th scope="col">Event</th><th scope="col">The subscription then</th></tr></thead>
       <tbody></tbody>
     </table></div>
   </section>

@@ -294,7 +294,8 @@ func (s *Service) syncPayments(ctx context.Context, site Site) (SyncResult, erro
 // sameBilling reports whether two readings of a subscription agree.
 func sameBilling(a, b Billing) bool {
 	return a.Provider == b.Provider && a.Customer == b.Customer && a.Subscription == b.Subscription &&
-		a.Status == b.Status && a.Level == b.Level && a.PaidThrough.Equal(b.PaidThrough)
+		a.Status == b.Status && a.Level == b.Level &&
+		a.PaidThrough.Equal(b.PaidThrough) && a.Ends.Equal(b.Ends)
 }
 
 // cancelLeavers cancels the subscription of a member who is no longer

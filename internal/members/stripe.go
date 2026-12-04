@@ -198,7 +198,12 @@ type stripeSubscription struct {
 	Status   string `json:"status"`
 	Customer string `json:"customer"`
 	Created  int64  `json:"created"`
-	Items    struct {
+	// CancelAt is when a cancelled subscription ends (flexible billing
+	// says a cancel at the period's end this way);
+	// CancelAtPeriodEnd the older way of saying it.
+	CancelAt          int64 `json:"cancel_at"`
+	CancelAtPeriodEnd bool  `json:"cancel_at_period_end"`
+	Items             struct {
 		Data []struct {
 			Price            stripePrice `json:"price"`
 			CurrentPeriodEnd int64       `json:"current_period_end"`
@@ -347,7 +352,26 @@ func (p *stripeProvider) Billing(ctx context.Context, customer string, products 
 	if end > 0 {
 		b.PaidThrough = time.Unix(end, 0).UTC()
 	}
+	switch {
+	case best.CancelAt > 0:
+		b.Ends = time.Unix(best.CancelAt, 0).UTC()
+	case best.CancelAtPeriodEnd:
+		b.Ends = b.PaidThrough
+	}
 	return b, nil
+}
+
+// CustomerURL is the customer in Stripe's Dashboard, a sandbox's under
+// test/.
+func (p *stripeProvider) CustomerURL(customer string) string {
+	if !validStripeID(customer, "cus_") {
+		return ""
+	}
+	mode := "test/"
+	if strings.Contains(p.key, "_live_") {
+		mode = ""
+	}
+	return "https://dashboard.stripe.com/" + mode + "customers/" + customer
 }
 
 func (p *stripeProvider) PortalURL(ctx context.Context, customer, returnURL string) (string, error) {

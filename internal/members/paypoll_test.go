@@ -190,3 +190,84 @@ func (w logWriter) Write(p []byte) (int, error) {
 	w(strings.TrimRight(string(p), "\n"))
 	return len(p), nil
 }
+
+// What the pages and the panel are told: a cancel's end (Stripe's
+// cancel_at, or cancel_at_period_end), whether the site takes payments,
+// the customer in Stripe's Dashboard, and the events kept.
+func TestPaymentFacts(t *testing.T) {
+	h, f := payHarness(t)
+	withAdmins(t, h)
+	ctx := context.Background()
+	s := h.svc
+	h.member("a", "ann@example.com", "basic")
+	s.Store.SetBilling(ctx, "ann@example.com", Billing{Provider: "stripe", Customer: "cus_ann"})
+	vip := f.prices[0]["id"].(string)
+	end := time.Now().AddDate(0, 1, 0).Truncate(time.Second).UTC()
+	f.subscription("cus_ann", vip, "active", time.Now().Unix(), end.Unix())
+
+	read := func() Billing {
+		t.Helper()
+		if err := s.refreshBilling(ctx, h.site(), mustGet(t, s, "ann@example.com")); err != nil {
+			t.Fatal(err)
+		}
+		return mustGet(t, s, "ann@example.com").Billing
+	}
+	if b := read(); !b.Ends.IsZero() {
+		t.Errorf("renewing, yet ends %v", b.Ends)
+	}
+	f.mu.Lock()
+	f.subs[0]["cancel_at"] = end.Unix()
+	f.mu.Unlock()
+	if b := read(); !b.Ends.Equal(end) {
+		t.Errorf("cancel_at: ends %v, want %v", b.Ends, end)
+	}
+	f.mu.Lock()
+	f.subs[0]["cancel_at"], f.subs[0]["cancel_at_period_end"] = nil, true
+	f.mu.Unlock()
+	if b := read(); !b.Ends.Equal(end) {
+		t.Errorf("cancel_at_period_end: ends %v, want %v", b.Ends, end)
+	}
+
+	me := h.me("a")
+	pay := me["member"].(map[string]any)["payment"].(map[string]any)
+	if me["payments"] != "stripe" || pay["ends"] != stamp(end) {
+		t.Errorf("me: payments %v, payment %v", me["payments"], pay)
+	}
+	h2 := newHarness(t)
+	h2.member("a", "ann@example.com", "basic")
+	if m := h2.me("a"); m["payments"] != "" {
+		t.Errorf("a site that takes no payments: %v", m["payments"])
+	}
+
+	if u := s.PayProvider.CustomerURL("cus_ann"); u != "https://dashboard.stripe.com/test/customers/cus_ann" {
+		t.Errorf("a sandbox's customer: %q", u)
+	}
+	if u := newStripe("rk_live_x", "").CustomerURL("cus_ann"); u != "https://dashboard.stripe.com/customers/cus_ann" {
+		t.Errorf("a live customer: %q", u)
+	}
+	if u := s.PayProvider.CustomerURL("cus_../x"); u != "" {
+		t.Errorf("a bad id: %q", u)
+	}
+
+	f.event("customer.subscription.updated", "cus_old")
+	s.PollPayments(ctx)
+	f.event("customer.subscription.updated", "cus_ann")
+	if err := s.PollPayments(ctx); err != nil {
+		t.Fatal(err)
+	}
+	res := h.as("boss", "GET", "/membership/admin/api/members", nil)
+	out := decode(t, readAll(res))
+	a := out["members"].([]any)[0].(map[string]any)
+	if out["payments"] != "stripe" || a["payment_url"] != "https://dashboard.stripe.com/test/customers/cus_ann" {
+		t.Errorf("panel: payments %v, member %v", out["payments"], a)
+	}
+	res = h.as("boss", "GET", "/membership/admin/api/payments", nil)
+	body := readAll(res)
+	if res.StatusCode != 200 || !strings.Contains(body, `"email":"ann@example.com"`) ||
+		!strings.Contains(body, `"type":"customer.subscription.updated"`) || !strings.Contains(body, `"provider":"stripe"`) {
+		t.Errorf("api/payments: %d %s", res.StatusCode, body)
+	}
+	if res := h.as("editor", "GET", "/membership/admin/api/payments", nil); res.StatusCode != 403 {
+		t.Errorf("api/payments for a non-admin: %d", res.StatusCode)
+	}
+}

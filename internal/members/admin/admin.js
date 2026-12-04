@@ -9,6 +9,7 @@
 const $ = (id) => document.getElementById(id)
 let data = null
 let mail = null
+let payments = null
 
 function el(tag, attrs, kids) {
   const e = document.createElement(tag)
@@ -108,6 +109,47 @@ function mailCell(m) {
   return el('td', { class: 'mail' }, kids)
 }
 
+// payCell is the Payment column: a level given by an administrator,
+// what the provider says of the member's subscription (a link to the
+// customer there), or a paid level chosen and not paid for.
+function payCell(m) {
+  const kids = []
+  const line = (...parts) => kids.push(el('div', {}, parts))
+  if (m.grant) line(`Given by ${m.grant_by}, ${day(m.grant_at)}`)
+  const p = m.payment
+  if (p && p.level && ['active', 'trialing', 'past_due'].includes(p.status)) {
+    if (p.status === 'past_due') line(el('span', { class: 'missing', text: `${levelLabel(p.level)}: payment failed` }), `, paid to ${day(p.paid_through)}`)
+    else if (p.ends) line(`${levelLabel(p.level)}: cancelled, ends ${day(p.ends)}`)
+    else line(`${levelLabel(p.level)}: renews ${day(p.paid_through)}`)
+  } else if (p && p.status) {
+    line(`Ended (${p.status})`)
+  }
+  const chose = data.levels.find((l) => l.name === m.level)
+  if (!m.grant && chose && chose.paid && m.reads !== m.level) {
+    line(el('span', { class: 'missing', text: 'Not paid' }), `: reads as ${m.reads ? levelLabel(m.reads) : 'no level'}`)
+  }
+  if (m.payment_url) line(el('a', { href: m.payment_url, target: '_blank', rel: 'noopener noreferrer', text: 'At ' + data.payments }))
+  return el('td', { class: 'pay' }, kids)
+}
+
+function renderPayments() {
+  $('payments').hidden = !data.payments
+  if (!payments || !data.payments) return
+  $('payments-how').textContent = `What ${payments.provider} said, newest first: each event names a customer, whose subscription populi then read again.`
+  $('pay-events').tBodies[0].replaceChildren(
+    ...(payments.events.length
+      ? payments.events.map((e) =>
+          el('tr', {}, [
+            el('td', { text: when(e.at) }),
+            el('td', { class: 'address', text: e.email || '' }),
+            el('td', { text: e.type }),
+            el('td', { class: 'why', text: e.detail }),
+          ])
+        )
+      : [emptyRow(4, 'None yet.')])
+  )
+}
+
 function emptyRow(cols, text) {
   return el('tr', { class: 'empty' }, [el('td', { colspan: String(cols), text })])
 }
@@ -150,7 +192,11 @@ function row(m) {
   const level = levelSelect(shown)
   level.setAttribute('aria-label', 'Level of ' + m.email)
   level.addEventListener('change', () => {
-    if (!confirm(`Make ${m.email} a member of ${levelLabel(level.value)}?`)) {
+    const paid = data.levels.some((l) => l.name === level.value && l.paid)
+    const ask = paid
+      ? `Give ${m.email} ${levelLabel(level.value)} without payment? It stays theirs until the level is set again${m.payment_url ? '; their subscription, if any, is not changed' : ''}.`
+      : `Make ${m.email} a member of ${levelLabel(level.value)}?`
+    if (!confirm(ask)) {
       level.value = shown
       return
     }
@@ -165,6 +211,7 @@ function row(m) {
     el('td', { text: m.name }),
     el('td', { class: 'address', text: m.email }),
     el('td', {}, m.state === 'active' ? [level] : [levelLabel(shown)]),
+    payCell(m),
     el('td', { text: STATES[m.state] || m.state }),
     el('td', { text: day(m.since) }),
     el('td', { text: day(m.last_seen) }),
@@ -179,6 +226,7 @@ function render() {
   document.title = 'Members · ' + data.site
   $('who').textContent = 'Signed in as ' + data.admin
   for (const c of document.querySelectorAll('#license-col, td.license')) c.hidden = !data.license
+  const anyPay = !!data.payments || data.members.some((m) => m.grant)
 
   const waiting = data.members.filter((m) => m.state === 'deleting')
   $('waiting').hidden = waiting.length === 0
@@ -198,6 +246,7 @@ function render() {
   const shown = data.members.filter((m) => !q || m.email.includes(q) || m.name.toLowerCase().includes(q))
   $('members').tBodies[0].replaceChildren(...shown.map(row))
   for (const c of document.querySelectorAll('td.license')) c.hidden = !data.license
+  for (const c of document.querySelectorAll('#pay-col, td.pay')) c.hidden = !anyPay
   $('count').textContent = `${shown.length} of ${data.members.length} member${data.members.length === 1 ? '' : 's'}`
 
   const add = $('add-level')
@@ -209,6 +258,12 @@ async function load() {
   render()
   mail = await call('mail')
   renderMail()
+  if (data.payments) {
+    payments = await call('payments')
+    renderPayments()
+  } else {
+    renderPayments()
+  }
 }
 
 $('filter').addEventListener('input', () => data && render())
