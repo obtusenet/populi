@@ -40,7 +40,15 @@ order; on OpenBSD:
    site's hooks/pre-publish.d and hooks/post-publish.d behind scribe's
    run-parts.
 
-6. Enable and start it:
+6. Optionally, paid levels through Stripe (populi(7), PAYMENT): the
+   products, prices and customer portal in Stripe's Dashboard, a
+   restricted key, and the payment section of populi.yaml:
+
+	  (the restricted key, into ${SYSCONFDIR}/populi/stripe.key)
+	# chown root:_scribe ${SYSCONFDIR}/populi/stripe.key
+	# chmod 0640 ${SYSCONFDIR}/populi/stripe.key
+
+7. Enable and start it:
 
 	# rcctl enable populi
 	# rcctl start populi

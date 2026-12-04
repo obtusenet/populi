@@ -199,7 +199,10 @@ sandbox trials is in place.
 - **populi makes the provider's customer**, one per member, before the
   first payment: the member and the customer are tied by id, not by an
   address that can change, and a test can make the customer on one of
-  Stripe's test clocks to run months of renewals in minutes.
+  Stripe's test clocks to run months of renewals in minutes.  One the
+  provider no longer has (deleted there, or a sandbox's once the key is
+  live) is made again at the next payment, not treated as an error the
+  member cannot get past.
 - **An administrator may grant a paid level without payment.**  The
   grant is recorded as such (who, when), stands until the level is set
   again, and never touches the provider; the panel shows a

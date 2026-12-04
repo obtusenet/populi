@@ -68,6 +68,11 @@ type PayEvent struct {
 	Customer string
 }
 
+// ErrNoCustomer says the provider does not know the member's customer:
+// it was deleted there, or it is a sandbox's and the key is now a live
+// one.  populi then makes the member a new one.
+var ErrNoCustomer = errors.New("payment: the provider has no such customer")
+
 // ErrCursorGone says the provider no longer has the event populi read
 // last (Stripe keeps 30 days): every member's subscription is read
 // again, and reading starts over from the newest event.

@@ -177,22 +177,31 @@ records, and `populi check` warns of a From address DMARC would fail.
 
 ### Payment
 
-Being built (populi 0.2.0), with Stripe first: a member pays for a paid
-level on Stripe's Checkout page, and changes level, changes card or
-cancels on Stripe's customer portal.  The prices are Stripe's: each paid
-level's monthly price has the level's name as its lookup key, and
-populi keeps no amounts.  This release reads and checks the `payment:`
-section of `populi.yaml` (the provider, a restricted key in
-`/etc/populi/stripe.key`, the grace for a failed renewal, how often
-Stripe's events are read) and `membership.yaml`'s `free` level.  A
-paid level is a member's only while their subscription is current, or
-when an administrator gave it in the panel; otherwise they read as the
-free level.  The API takes a payment, the return from it and the
-portal; `populi serve` reads Stripe's events (renewals, changes,
-cancels) and `populi payment sync` reads every subscription again.  The
-sign-in page shows the prices and goes on to pay; the account page
-shows the paid level, when it renews or ends, and opens Stripe's
-portal; the panel shows each member's payment and Stripe's events.
+Paid levels, by the month, through Stripe (new in populi 0.2.0, tried
+against Stripe's sandbox).  A member pays on Stripe's Checkout page,
+and changes level or card, sees their payments, or cancels on Stripe's
+customer portal; populi never sees a card and keeps no amounts.  An
+upgrade is charged its prorated difference at once; a downgrade or a
+cancel waits for the renewal date.  A paid level is a member's while
+their subscription is current (a failed renewal keeps it for
+`payment.grace`, 72h), or when an administrator gave it in the panel;
+otherwise they read as the `free` level.  `populi serve` reads Stripe's
+events every `payment.poll`, and `populi payment sync` reads every
+subscription again.  The account page shows the paid level and when it
+renews or ends; the panel shows each member's payment and Stripe's
+events.
+
+Setting it up, in order (`populi(7)`, PAYMENT):
+
+1. In Stripe, a product per paid level with a monthly price whose
+   **lookup key** is the level's name.
+2. The customer portal: switch plan (the paid levels' prices), prorate
+   and invoice immediately, downgrades and cancels at the end of the
+   billing period.
+3. A restricted key with the permissions `populi(8)` lists, in
+   `/etc/populi/stripe.key` (root:_scribe 0640).
+4. `paid: yes` and `free:` in `membership.yaml`; the `payment:` section
+   in `populi.yaml`; `populi check`; restart.
 `populi(8)`, PAYMENT.
 
 ### Administration

@@ -83,6 +83,7 @@ type stripeErr struct {
 	Status  int
 	Type    string
 	Code    string
+	Param   string
 	Message string
 }
 
@@ -100,6 +101,15 @@ func (e *stripeErr) Error() string {
 func isStripeCode(err error, code string) bool {
 	var e *stripeErr
 	return errors.As(err, &e) && e.Code == code
+}
+
+// noCustomer turns Stripe's "no such customer" into ErrNoCustomer.
+func noCustomer(err error, customer string) error {
+	var e *stripeErr
+	if errors.As(err, &e) && e.Code == "resource_missing" && (e.Param == "customer" || e.Param == "") {
+		return fmt.Errorf("%w: %s (%v)", ErrNoCustomer, customer, err)
+	}
+	return err
 }
 
 // call makes a request and decodes the answer into out.  key, when not
@@ -143,11 +153,12 @@ func (p *stripeProvider) call(ctx context.Context, method, path string, form url
 			Error struct {
 				Type    string `json:"type"`
 				Code    string `json:"code"`
+				Param   string `json:"param"`
 				Message string `json:"message"`
 			} `json:"error"`
 		}
 		_ = json.Unmarshal(b, &e)
-		se := &stripeErr{Status: res.StatusCode, Type: e.Error.Type, Code: e.Error.Code, Message: e.Error.Message}
+		se := &stripeErr{Status: res.StatusCode, Type: e.Error.Type, Code: e.Error.Code, Param: e.Error.Param, Message: e.Error.Message}
 		if se.Message == "" {
 			se.Message = strings.TrimSpace(string(b))
 		}
@@ -269,7 +280,7 @@ func (p *stripeProvider) Checkout(ctx context.Context, r CheckoutRequest) (strin
 		URL string `json:"url"`
 	}
 	if err := p.call(ctx, http.MethodPost, "/v1/checkout/sessions", form, "", &s); err != nil {
-		return "", err
+		return "", noCustomer(err, r.Customer)
 	}
 	if s.URL == "" {
 		return "", errors.New("stripe: the checkout session has no address")
@@ -380,7 +391,7 @@ func (p *stripeProvider) PortalURL(ctx context.Context, customer, returnURL stri
 		URL string `json:"url"`
 	}
 	if err := p.call(ctx, http.MethodPost, "/v1/billing_portal/sessions", form, "", &s); err != nil {
-		return "", err
+		return "", noCustomer(err, customer)
 	}
 	if s.URL == "" {
 		return "", errors.New("stripe: the portal session has no address")

@@ -952,11 +952,9 @@ Mailgun keeps the messages and their events for 3 to 30 days, by plan,
 in the region chosen; the site's privacy page should say that members'
 addresses go to it.
 .Sh PAYMENT
-Being built: this release takes a payment and the member's return
-from it, opens the portal, cancels a leaving member's subscription,
-reads the changes made at the provider, and the pages and the panel
-show and offer them
-.Pq Xr populi 7 , THE PAGES .
+Setting up Stripe, in order, is in
+.Xr populi 7 ,
+PAYMENT; what members see is in its THE PAGES.
 .Pp
 The prices are the provider's.
 Each paid level has a product of its own in Stripe, and a monthly price
@@ -968,6 +966,10 @@ price, so a level's new price, its lookup key moved to it, leaves the
 members on the old price at their level.
 Members pay on Stripe's Checkout page and change level, change card or
 cancel on Stripe's customer portal.
+.Nm
+makes the member's customer in Stripe before their first payment, and
+a new one when Stripe no longer has it (deleted in the Dashboard, or a
+sandbox's after the key became a live one).
 .Pp
 .Cm serve
 reads Stripe's events every

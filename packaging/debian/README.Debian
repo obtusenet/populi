@@ -25,7 +25,12 @@ populi(7) has the steps.  On Debian:
    Caddyfile-levels or nginx-levels.conf; the hooks, from
    /usr/share/doc/populi/examples/hooks, behind scribe's run-parts.
 
-4. Enable and start it:
+4. Optionally, paid levels through Stripe (populi(7), PAYMENT): the
+   products, prices and customer portal in Stripe's Dashboard, a
+   restricted key in /etc/populi/stripe.key (root:_scribe 0640), and
+   the payment section of populi.yaml.
+
+5. Enable and start it:
 
      systemctl enable --now populi
 

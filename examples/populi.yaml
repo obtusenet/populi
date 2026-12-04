@@ -50,10 +50,9 @@ admin:
   cookie: signetid
   login: /auth/login
 
-# Payment for the paid levels (populi(8), PAYMENT): being built, read
-# and checked only.  The prices are Stripe's: each paid level's monthly
-# price has the level's name as its lookup key.  Leave it out to take
-# no payments.
+# Payment for the paid levels (populi(7) and populi(8), PAYMENT).  The
+# prices are Stripe's: each paid level's monthly price has the level's
+# name as its lookup key.  Leave it out to take no payments.
 #payment:
 #  provider: stripe
 #  grace: 72h                           # a failed renewal keeps the level this long

@@ -166,27 +166,46 @@ func (s *Service) handlePay(w http.ResponseWriter, r *http.Request, site Site) {
 		return
 	}
 	b := m.Billing
-	if b.Customer == "" || b.Provider != s.PayProvider.Name() {
-		// One customer per member record: the key makes a retry of this
-		// request make no second one.
+	// newCustomer makes the member's customer at the provider, once per
+	// member record: the key makes a retry of this request make no
+	// second one (after one the provider lost, the key names it).
+	newCustomer := func(after string) bool {
 		key := "populi-customer-" + strconv.FormatInt(m.ID, 10) + "-" + strconv.FormatInt(m.CreatedAt.Unix(), 10)
+		if after != "" {
+			key += "-after-" + after
+		}
 		cus, err := s.PayProvider.NewCustomer(ctx, m.Email, m.Name, key)
 		if err != nil {
 			s.payErr(w, "a customer for "+m.Email, err)
-			return
+			return false
 		}
 		b = Billing{Provider: s.PayProvider.Name(), Customer: cus}
 		if err := s.Store.SetBilling(ctx, m.Email, b); err != nil {
 			s.logf("populi: database: %v", err)
 			writeErr(w, http.StatusServiceUnavailable, "the member database cannot answer now")
+			return false
+		}
+		return true
+	}
+	fresh := b.Customer == "" || b.Provider != s.PayProvider.Name()
+	if fresh && !newCustomer("") {
+		return
+	}
+	checkout := func() (string, error) {
+		return s.PayProvider.Checkout(ctx, CheckoutRequest{
+			Customer: b.Customer, Member: m.Email, Price: price.ID,
+			SuccessURL: pageURL(site, site.Membership.Manage) + "?paid={CHECKOUT_SESSION_ID}",
+			CancelURL:  pageURL(site, site.Membership.Subscribe),
+		})
+	}
+	u, err := checkout()
+	if errors.Is(err, ErrNoCustomer) && !fresh {
+		s.logf("populi: payment: %s no longer has %s's customer %s; making a new one", s.PayProvider.Name(), m.Email, b.Customer)
+		if !newCustomer(b.Customer) {
 			return
 		}
+		u, err = checkout()
 	}
-	u, err := s.PayProvider.Checkout(ctx, CheckoutRequest{
-		Customer: b.Customer, Member: m.Email, Price: price.ID,
-		SuccessURL: pageURL(site, site.Membership.Manage) + "?paid={CHECKOUT_SESSION_ID}",
-		CancelURL:  pageURL(site, site.Membership.Subscribe),
-	})
 	if err != nil {
 		s.payErr(w, "checkout for "+m.Email, err)
 		return
@@ -266,6 +285,16 @@ func (s *Service) handlePortal(w http.ResponseWriter, r *http.Request, site Site
 		return
 	}
 	u, err := s.PayProvider.PortalURL(r.Context(), m.Billing.Customer, pageURL(site, site.Membership.Manage))
+	if errors.Is(err, ErrNoCustomer) {
+		// Lost at the provider: forgotten here, and made again when
+		// the member next pays.
+		s.logf("populi: payment: %s no longer has %s's customer %s", s.PayProvider.Name(), m.Email, m.Billing.Customer)
+		if err := s.Store.SetBilling(r.Context(), m.Email, Billing{}); err != nil {
+			s.logf("populi: database: %v", err)
+		}
+		writeErr(w, http.StatusConflict, "you have not paid for a level here")
+		return
+	}
 	if err != nil {
 		s.payErr(w, "the portal for "+m.Email, err)
 		return

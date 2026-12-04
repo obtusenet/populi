@@ -42,6 +42,7 @@ type fakeStripe struct {
 	subs      []map[string]any
 	events    []map[string]any // newest first, as Stripe lists them
 	portals   []url.Values
+	gone      map[string]bool // customers deleted at Stripe
 	n         int
 }
 
@@ -59,7 +60,8 @@ func fixture(t *testing.T, name string) map[string]any {
 }
 
 func newFakeStripe(t *testing.T) *fakeStripe {
-	f := &fakeStripe{t: t, customers: map[string]url.Values{}, idem: map[string]string{}, sessions: map[string]map[string]any{}}
+	f := &fakeStripe{t: t, customers: map[string]url.Values{}, idem: map[string]string{}, sessions: map[string]map[string]any{},
+		gone: map[string]bool{}}
 	// The sandbox's two prices, Supporter and VIP, given the lookup
 	// keys populi looks for, and a yearly and an archived price that
 	// must be passed over.
@@ -91,6 +93,14 @@ func (f *fakeStripe) provider() *stripeProvider { return newStripe(fakeStripeKey
 func (f *fakeStripe) id(prefix string) string {
 	f.n++
 	return fmt.Sprintf("%s_fake%04d", prefix, f.n)
+}
+
+// stripeErrorParam is an error about one parameter, as Stripe answers
+// "No such customer".
+func stripeErrorParam(w http.ResponseWriter, status int, code, param, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"type": "invalid_request_error", "code": code, "param": param, "message": msg}})
 }
 
 func stripeErrorBody(w http.ResponseWriter, status int, code, msg string) {
@@ -155,7 +165,7 @@ func (f *fakeStripe) serve(w http.ResponseWriter, r *http.Request) {
 		out(map[string]any{"id": id, "object": "customer", "email": r.Form.Get("email")})
 	case r.Method == "POST" && path == "/v1/checkout/sessions":
 		if _, ok := f.customers[r.Form.Get("customer")]; !ok {
-			stripeErrorBody(w, 400, "resource_missing", "No such customer")
+			stripeErrorParam(w, 400, "resource_missing", "customer", "No such customer: '"+r.Form.Get("customer")+"'")
 			return
 		}
 		s := fixture(f.t, "session-get.json")
@@ -194,6 +204,10 @@ func (f *fakeStripe) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		stripeErrorBody(w, 404, "resource_missing", "No such subscription: '"+id+"'")
 	case r.Method == "POST" && path == "/v1/billing_portal/sessions":
+		if f.gone[r.Form.Get("customer")] {
+			stripeErrorParam(w, 400, "resource_missing", "customer", "No such customer: '"+r.Form.Get("customer")+"'")
+			return
+		}
 		f.portals = append(f.portals, r.Form)
 		out(map[string]any{"id": f.id("bps"), "object": "billing_portal.session",
 			"url": "https://billing.stripe.test/p/session/x", "return_url": r.Form.Get("return_url")})

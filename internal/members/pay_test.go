@@ -6,6 +6,7 @@ package members
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"strings"
 	"testing"
 	"time"
@@ -313,5 +314,48 @@ func TestMailFollowsPayment(t *testing.T) {
 	got := strings.Join(sent(t, dir), " ")
 	if !strings.Contains(got, "payer@example.com") || strings.Contains(got, "lapsed@example.com") {
 		t.Errorf("mailed: %s", got)
+	}
+}
+
+// A customer Stripe no longer has (deleted there, or a sandbox's after
+// the key became a live one): paying makes a new one, once; the portal
+// forgets it.
+func TestCustomerGone(t *testing.T) {
+	h, f := payHarness(t)
+	ctx := context.Background()
+	h.member("a", "ann@example.com", "basic")
+	h.member("b", "bob@example.com", "basic")
+	for _, e := range []string{"ann@example.com", "bob@example.com"} {
+		h.svc.Store.SetBilling(ctx, e, Billing{Provider: "stripe", Customer: "cus_sandbox_" + e[:3]})
+	}
+	f.mu.Lock()
+	f.gone["cus_sandbox_bob"] = true
+	f.mu.Unlock()
+	var logs []string
+	h.svc.Log = log.New(logWriter(func(l string) { logs = append(logs, l) }), "", 0)
+
+	res := h.req("POST", "/membership/api/pay", "a", map[string]any{"level": "vip"}, nil)
+	body := readAll(res)
+	ann := mustGet(t, h.svc, "ann@example.com")
+	if res.StatusCode != 200 || !strings.Contains(body, "checkout.stripe.test") || ann.Billing.Customer == "cus_sandbox_ann" ||
+		len(f.customers) != 1 {
+		t.Errorf("pay: %d %s, customer %q, %d made", res.StatusCode, body, ann.Billing.Customer, len(f.customers))
+	}
+	if !strings.Contains(strings.Join(logs, "\n"), "no longer has ann@example.com's customer cus_sandbox_ann") {
+		t.Errorf("not logged: %q", logs)
+	}
+	f.mu.Lock()
+	var key string
+	for k := range f.idem {
+		key = k
+	}
+	f.mu.Unlock()
+	if !strings.HasSuffix(key, "-after-cus_sandbox_ann") {
+		t.Errorf("idempotency key %q", key)
+	}
+
+	res = h.req("POST", "/membership/api/pay/portal", "b", map[string]any{}, nil)
+	if body := readAll(res); res.StatusCode != 409 || mustGet(t, h.svc, "bob@example.com").Billing.Customer != "" {
+		t.Errorf("portal: %d %s", res.StatusCode, body)
 	}
 }
