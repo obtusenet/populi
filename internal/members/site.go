@@ -18,7 +18,7 @@ import (
 )
 
 // The site's membership, as the add-on's directory in the content
-// repository says it (populi(7), scribe-addons(5)):
+// repository says it (populi-setup(7), scribe-addons(5)):
 //
 //	addons/populi/addon.yaml   what scribe reads: the members' directory
 //	                           (restricted: dir), the pages and their

@@ -46,7 +46,7 @@ The web server asks
 .Nm
 whether a session may open a page for members, and the site's pages
 ask it who is signed in and change what a member may change
-.Pq Xr populi 7 .
+.Pq Xr populi-setup 7 .
 It is the program of the members' add-on
 .Pq Xr scribe-addons 5 ,
 whose directory in the content repository,
@@ -82,7 +82,7 @@ Write the add-on's directory,
 into the content repository at
 .Ar content ,
 for the administrator to change and commit
-.Pq Xr populi 7 , THE ADD-ON .
+.Pq Xr populi-setup 7 , THE ADD-ON .
 It writes nothing over a directory that is there, and commits nothing.
 .It Cm migrate
 Move the membership of a site of before scribe 0.31.0 from
@@ -95,7 +95,7 @@ into
 take them out of
 .Pa site.yaml ,
 and list what is left to the administrator
-.Pq Xr populi 7 , MOVING A SITE .
+.Pq Xr populi-setup 7 , MOVING A SITE .
 With
 .Fl n
 it writes nothing and shows what it would write.
@@ -462,7 +462,7 @@ is
 of
 .Pa membership.yaml ,
 for an active member
-.Pq Xr populi 7 , ADD-ONS .
+.Pq Xr populi-setup 7 , ADD-ONS .
 Without a session it is 200 with
 .Cm signed_in
 false.
@@ -577,7 +577,7 @@ Answered to anyone: nothing in them is secret.
 The pages' script, which the add-on's
 .Ql populi/head
 template loads on every page
-.Pq Xr populi 7 , THE TEMPLATES .
+.Pq Xr populi-setup 7 , THE TEMPLATES .
 .It GET Pa /api/levels
 The Access boxes of the editor's page details
 .Pq Xr scribe-addons 5 , FIELDS :
@@ -725,7 +725,7 @@ It mails only a page whose type
 names and that has no
 .Cm nomail
 flag
-.Pq Xr populi 7 ;
+.Pq Xr populi-setup 7 ;
 with no types, nothing is mailed.
 It mails each member who is active, has mail on, whose address works
 .Pq Sx BOUNCES ,
@@ -850,7 +850,7 @@ It sends nothing and changes nothing; its exit status is 1 when a
 check failed.
 .Sh PAYMENT
 What a paid level is, and what members see, is in
-.Xr populi 7 ,
+.Xr populi-setup 7 ,
 PAYMENT; setting up the provider, and what it keeps, in
 .Xr populi-stripe 7 .
 .Pp
@@ -916,9 +916,9 @@ the Stripe restricted key, root:_scribe, mode 0640
 .Sh SEE ALSO
 .Xr scribe-addons 5 ,
 .Xr scribe-content 5 ,
-.Xr populi 7 ,
 .Xr populi-mailgun 7 ,
 .Xr populi-sendmail 7 ,
+.Xr populi-setup 7 ,
 .Xr populi-stripe 7 ,
 .Xr httpd 8 ,
 .Xr scribe-hooks 8 ,

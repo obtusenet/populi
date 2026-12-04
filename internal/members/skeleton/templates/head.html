@@ -1,6 +1,6 @@
 {{- /* Copyright (c) 2026 Obtuse Networking LLC. SPDX-License-Identifier: MIT */ -}}
 {{- /* populi/head: the members' script, on every page, which fills the
-     members' pages (populi(7)).  A theme writes it in its
+     members' pages (populi-setup(7)).  A theme writes it in its
      <head> with {{addon "populi/head" .}}. */ -}}
 {{with .Addons.populi}}{{$svc := or .service "/membership"}}{{$signet := or .signet "/account"}}
 <script src="{{$svc}}/members.js" defer data-service="{{$svc}}" data-signet="{{$signet}}" data-signin="{{addonurl "populi" "signin"}}" data-signout="{{addonurl "populi" "signout"}}" data-manage="{{addonurl "populi" "manage"}}" data-subscribe="{{addonurl "populi" "subscribe"}}" data-license="{{addonurl "populi" "license"}}" data-register="{{if ne (printf "%v" .register) "false"}}{{$signet}}/register{{end}}"></script>

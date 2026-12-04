@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Obtuse Networking LLC
 // SPDX-License-Identifier: MIT
 //
-// Membership (populi(7)).  On the pages the add-on names
+// Membership (populi-setup(7)).  On the pages the add-on names
 // (addons/populi/addon.yaml, pages), this asks the member service who is
 // signed in and offers what the page is for: to sign in or become a
 // member, to sign out, to manage the membership, to say why a page did
@@ -561,7 +561,7 @@
         link('Sign out', cfg.signout || signet + '/logout'),
       ])
     )
-    // The add-ons' sections (populi(7), ADD-ONS).
+    // The add-ons' sections (populi-setup(7), ADD-ONS).
     var addons = el('div', { class: 'membership-addons', id: 'membership-addons' })
     box.append(addons)
     ;(info.addons || []).forEach(function (a, i) {

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 #
 # populi-levels: refuse to publish a page whose access names a level
-# the site does not have (populi(7)), which nobody could
+# the site does not have (populi-setup(7)), which nobody could
 # read.  A pre-publish hook (scribe-hooks(8)), for hooks/pre-publish.d/
 # behind run-parts:
 #

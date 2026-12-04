@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 #
 # signet-theme.sh: the members' signet's pages, in the site's name and
-# colours (populi(7)).
+# colours (populi-setup(7)).
 #
 #   sh signet-theme.sh SRC DST NAME [STYLE]
 #

@@ -4,7 +4,7 @@ populi for Debian
 The package installs populi, the member service of a scribe site, its
 manual pages, the examples, a sample configuration and a systemd unit.
 It does not set up a site, enable the service or touch a web server;
-populi(7) has the steps.  On Debian:
+populi-setup(7) has the steps.  On Debian:
 
 1. The add-on, in the site's content repository:
 

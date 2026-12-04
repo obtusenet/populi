@@ -4,7 +4,7 @@
 { type: install
   message: <<EOM
 populi, the member service of a scribe site, is installed.  It does
-not set up a site or start the service; populi(7) has the steps:
+not set up a site or start the service; populi-setup(7) has the steps:
 
 1. In the site's content repository, as %%SCRIBE_USER%%:
 

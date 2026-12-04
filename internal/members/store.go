@@ -19,7 +19,7 @@ import (
 
 // The database: one SQLite file, shared with add-ons, which keep their
 // own tables named <addon>_… and read the members table; only
-// populi writes it (populi(7)).
+// populi writes it (populi-setup(7)).
 
 // The states of a member.
 const (
@@ -76,7 +76,7 @@ type Member struct {
 
 // Billing is what a payment provider said of a member's subscription:
 // facts, as read, from which the member's level is computed
-// (populi(7), PAYMENT).
+// (populi-setup(7), PAYMENT).
 type Billing struct {
 	// Provider is the payment provider's name ("stripe"); empty for a
 	// member who has none.

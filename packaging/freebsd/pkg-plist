@@ -2,6 +2,6 @@
 sbin/populi
 share/man/man7/populi-mailgun.7.gz
 share/man/man7/populi-sendmail.7.gz
+share/man/man7/populi-setup.7.gz
 share/man/man7/populi-stripe.7.gz
-share/man/man7/populi.7.gz
 share/man/man8/populi.8.gz

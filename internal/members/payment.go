@@ -12,7 +12,7 @@ import (
 	"github.com/obtusenet/populi/internal/content"
 )
 
-// Payment (populi(7), PAYMENT): a member pays for a paid level through
+// Payment (populi-setup(7), PAYMENT): a member pays for a paid level through
 // a provider, which hosts the payment page and the page where the
 // subscription is managed; populi keeps what the provider says of it
 // and computes the member's level from that.  The prices are the

@@ -2,7 +2,7 @@
 
 This is the design of populi, scribe's members' add-on: what it is made
 of, the rules each part keeps, and the reasons for them.  The manual
-pages are the reference for using it (`populi(7)`, `populi(8)`); this
+pages are the reference for using it (`populi-setup(7)`, `populi(8)`); this
 document is for someone changing it.  Scribe's `docs/DESIGN.md`, Add-ons,
 says why members are an add-on at all.
 

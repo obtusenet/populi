@@ -132,7 +132,7 @@ func describeMail(site Site, typ string, flags, access []string) string {
 	return "Mailed to the members, when it is first published."
 }
 
-// The pages' script (populi(7)), which fills the members'
+// The pages' script (populi-setup(7)), which fills the members'
 // pages: the service's, so a theme does not carry a copy.
 //
 //go:embed static/members.js

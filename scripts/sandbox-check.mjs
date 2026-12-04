@@ -9,7 +9,7 @@
 //
 // STRIPE_KEY is a file holding a sandbox's restricted key (rk_test_):
 // the permissions populi(8) lists, and Test clocks: Write for the
-// renewal and the lapse.  The sandbox is set up as populi(7), PAYMENT
+// renewal and the lapse.  The sandbox is set up as populi-setup(7), PAYMENT
 // says: the products, the prices with the lookup keys supporter and
 // vip, and the customer portal.  A live key is refused.
 //

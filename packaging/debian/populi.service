@@ -9,7 +9,7 @@
 
 [Unit]
 Description=populi, the member service of a scribe site
-Documentation=man:populi(8) man:populi(7)
+Documentation=man:populi(8) man:populi-setup(7)
 After=network.target
 
 [Service]

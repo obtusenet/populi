@@ -5,7 +5,7 @@
 // member of the site, at which level, and what they have agreed to and
 // asked for.  Signet authenticates; this decides access, from its own
 // SQLite database, tied to signet by the account's email address
-// (populi(7)).
+// (populi-setup(7)).
 package members
 
 import (

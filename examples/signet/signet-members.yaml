@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Obtuse Networking LLC
 # SPDX-License-Identifier: MIT
 #
-# The members' signet (populi(7)): a signet of its own for
+# The members' signet (populi-setup(7)): a signet of its own for
 # the site's members, apart from the editors' (scribe lets every account
 # of the editors' signet use the editor), with its own accounts,
 # database, cookie and secret.  Signet 0.16.0 or later

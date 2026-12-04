@@ -1,7 +1,7 @@
 Copyright (c) 2026 Obtuse Networking LLC
 SPDX-License-Identifier: MIT
 
-Examples for a site with members (populi(7)).  The add-on's directory
+Examples for a site with members (populi-setup(7)).  The add-on's directory
 in the content repository, addons/populi, is written by
 
   populi init /var/www/scribe/content
@@ -29,7 +29,7 @@ pages/license.md
               addon.yaml's pages as {role: license, slug: license}.
 
 web-servers/  Caddy, nginx and OpenBSD httpd, guarding the members'
-              directory with populi (populi(7), THE WEB SERVER).
+              directory with populi (populi-setup(7), THE WEB SERVER).
 
 signet/       signet-members.yaml, a configuration of the members'
               signet; signet-theme.sh, signet's pages in the site's

@@ -104,7 +104,7 @@ func main() {
 		for _, f := range wrote {
 			fmt.Println("wrote", f)
 		}
-		fmt.Println("populi: change the levels in membership.yaml, then commit addons/populi (populi(7))")
+		fmt.Println("populi: change the levels in membership.yaml, then commit addons/populi (populi-setup(7))")
 	case "migrate":
 		args := os.Args[2:]
 		dry := len(args) > 0 && args[0] == "-n"

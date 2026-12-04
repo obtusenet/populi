@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 #
 # populi-mail: mail the members about a page when it is first published
-# (populi(7), MAIL): those who turned mail on and whose level
+# (populi-setup(7), MAIL): those who turned mail on and whose level
 # can read it, and only for a page whose type membership.yaml's mail: types
 # names.  A post-publish hook (scribe-hooks(8)), for
 # hooks/post-publish.d/ behind run-parts:

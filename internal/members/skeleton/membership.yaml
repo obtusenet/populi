@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Obtuse Networking LLC
 # SPDX-License-Identifier: MIT
 #
-# The site's membership (populi(7)), read by the member
+# The site's membership (populi-setup(7)), read by the member
 # service and, as .Addons.populi, by the templates.  An unknown key is
 # an error.
 #

@@ -18,7 +18,7 @@ the MIT license (`LICENSE`), as the rest of populi is.
    or the listener and have the boxes, run its target
    (`packaging/<system>/README.md`, `make web-servers-check`).
 3. **Update the documentation in the same change:** `man/populi.8` for
-   the program, its settings and its API; `man/populi.7` for a site's
+   the program, its settings and its API; `man/populi-setup.7` for a site's
    side (the add-on, the pages, the web server, mail);
    `man/populi-<provider>.7` for setting up a mail or payment provider
    and its settings (a new provider gets a page of its own); `README.md` for

@@ -76,7 +76,7 @@ a real scribe, signet and populi (`SCRIBE_SRC`, `SIGNET_SRC`).
 
 ## Setting up a site
 
-`populi(7)`, SETTING UP, lists the steps in order: the members' signet,
+`populi-setup(7)`, SETTING UP, lists the steps in order: the members' signet,
 `populi init <content>` (which writes `addons/populi`, for the
 administrator to change and commit), the license, `populi serve` with
 `/etc/populi/populi.yaml`, the web server, the hooks, and the panel.
@@ -222,12 +222,12 @@ A comment service, say, builds on populi rather than keeping members of
 its own: signet says who the reader is, populi's check says whether they
 may read a page, it keeps its own tables in the member database, and it
 can have a section of settings on the member's page (`addons` in
-`membership.yaml`).  `populi(7)`, ADD-ONS, is the contract.
+`membership.yaml`).  `populi-setup(7)`, ADD-ONS, is the contract.
 
 ## Upgrading from scribe-members
 
 Before scribe 0.31.0 the member service was `scribe-members`, part of
-scribe, and a site's membership was in `site.yaml`.  `populi(7)`,
+scribe, and a site's membership was in `site.yaml`.  `populi-setup(7)`,
 MOVING A SITE, lists the steps.  `populi migrate -n <content>` shows,
 and `populi migrate <content>` does, the move of the levels and the
 membership section into `addons/populi`, and lists what is left by
@@ -239,7 +239,7 @@ for its paths).  The database stays where it is.
 
 | What | Where |
 |---|---|
-| A site with members: setting up, the add-on, the pages, the web server, mail, add-ons | `man/populi.7` |
+| A site with members: setting up, the add-on, the pages, the web server, mail, add-ons | `man/populi-setup.7` |
 | The program, its settings, its API | `man/populi.8` |
 | Setting up a provider: Stripe, Mailgun, the system's mail service | `man/populi-stripe.7`, `man/populi-mailgun.7`, `man/populi-sendmail.7` |
 | How it works and why | `docs/DESIGN.md` |

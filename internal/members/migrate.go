@@ -20,7 +20,7 @@ import (
 )
 
 // Moving a site's membership out of site.yaml, where scribe before
-// 0.31.0 kept it, into the add-on (populi(7), MOVING A SITE).
+// 0.31.0 kept it, into the add-on (populi-setup(7), MOVING A SITE).
 
 // oldLevel is a level as site.yaml's access had it.
 type oldLevel struct {
@@ -243,7 +243,7 @@ func migrateSettings(levels []Level, m *oldMembership) ([]byte, error) {
 	b.WriteString(`# Copyright (c) 2026 Obtuse Networking LLC
 # SPDX-License-Identifier: MIT
 #
-# The site's membership (populi(7)), read by the member service and,
+# The site's membership (populi-setup(7)), read by the member service and,
 # as .Addons.populi, by the templates.  Moved from site.yaml's access
 # and membership by populi migrate.  An unknown key is an error.
 `)
@@ -356,7 +356,7 @@ func siteNotes(dir string, m *oldMembership) []string {
 			return nil
 		})
 		if len(uses) > 0 {
-			notes = append(notes, "the theme "+e.Name()+" uses what scribe 0.31.0 no longer gives, and must change before it builds (populi(7), THE TEMPLATES; scribe-themes(5), ADD-ONS):\n    "+strings.Join(uses, "\n    "))
+			notes = append(notes, "the theme "+e.Name()+" uses what scribe 0.31.0 no longer gives, and must change before it builds (populi-setup(7), THE TEMPLATES; scribe-themes(5), ADD-ONS):\n    "+strings.Join(uses, "\n    "))
 		}
 	}
 	hooks := filepath.Join(dir, "hooks")
@@ -371,7 +371,7 @@ func siteNotes(dir string, m *oldMembership) []string {
 		s := string(b)
 		rel, _ := filepath.Rel(dir, p)
 		if strings.Contains(s, "scribe-members") || strings.Contains(s, "SCRIBE_MEMBERSHIP") || strings.Contains(s, "MEMBERS_COMMAND") {
-			notes = append(notes, rel+" mails the members through scribe-members: replace that with populi's populi-mail hook, and add populi-levels (populi(7), HOOKS)")
+			notes = append(notes, rel+" mails the members through scribe-members: replace that with populi's populi-mail hook, and add populi-levels (populi-setup(7), HOOKS)")
 		}
 		if oldHookVarRe.MatchString(s) {
 			notes = append(notes, rel+" reads SCRIBE_MEMBERS, SCRIBE_LEVELS or SCRIBE_REACH, which scribe 0.31.0 no longer sets: the members' directory is SCRIBE_RESTRICTED (scribe-hooks(8))")

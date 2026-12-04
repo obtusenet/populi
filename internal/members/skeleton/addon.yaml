@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Obtuse Networking LLC
 # SPDX-License-Identifier: MIT
 #
-# The members' add-on (scribe-addons(5), populi(7)): what it
+# The members' add-on (scribe-addons(5), populi-setup(7)): what it
 # adds to the site, for scribe to read.  Written by populi init;
 # change it to suit the site, and commit it.
 contract: 1

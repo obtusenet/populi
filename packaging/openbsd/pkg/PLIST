@@ -3,8 +3,8 @@
 @rcscript ${RCDIR}/populi
 @man man/man7/populi-mailgun.7
 @man man/man7/populi-sendmail.7
+@man man/man7/populi-setup.7
 @man man/man7/populi-stripe.7
-@man man/man7/populi.7
 @man man/man8/populi.8
 @bin sbin/populi
 share/doc/populi/

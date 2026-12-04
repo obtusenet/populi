@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// Mail on publish (populi(7)): when membership is on, only
+// Mail on publish (populi-setup(7)): when membership is on, only
 // members get mail about a new page, those who turned it on, whose
 // address works, and only about a page they can read.  Each gets a
 // message of their own, with an unsubscribe link that needs no sign-in

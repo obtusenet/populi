@@ -4,7 +4,7 @@
 
 The package installs populi, the member service of a scribe site, its
 rc script and a sample configuration.  It does not set up a site,
-enable the service or touch a web server.  populi(7) has the steps in
+enable the service or touch a web server.  populi-setup(7) has the steps in
 order; on OpenBSD:
 
 1. The add-on, in the site's content repository, as scribe's user:
@@ -59,6 +59,6 @@ From scribe-members
 Before scribe 0.31.0 the member service was scribe-members, in scribe's
 package.  Move ${SYSCONFDIR}/scribe/members.yaml to
 ${SYSCONFDIR}/populi/populi.yaml and its key files beside it, change
-the paths in it, and the site's membership into the add-on (populi(7),
+the paths in it, and the site's membership into the add-on (populi-setup(7),
 MOVING A SITE); then rcctl disable scribe_members, enable populi.  The
 database stays where it is.

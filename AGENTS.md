@@ -14,7 +14,7 @@ share files, the contract of scribe's `scribe-addons(5)`.
 |---|---|
 | What populi is, setting it up | `README.md` |
 | How it works and why | `docs/DESIGN.md` |
-| A site with members: the add-on, the pages, the web server, mail, add-ons | `man/populi.7` |
+| A site with members: the add-on, the pages, the web server, mail, add-ons | `man/populi-setup.7` |
 | The program, its settings, its API | `man/populi.8` |
 | Setting up a provider: Stripe, Mailgun, the system's mail service | `man/populi-stripe.7`, `man/populi-mailgun.7`, `man/populi-sendmail.7` |
 | Pull requests, rules | `docs/CONTRIBUTING.md` |
@@ -65,7 +65,7 @@ on the make line or in an untracked `local.mk`.
 - Import nothing of scribe's.  What populi needs of a site it reads
   from the content repository's files; a change to the contract is a
   change to scribe's `scribe-addons(5)` first.
-- The README's `membership.yaml` table repeats `populi(7)` on purpose:
+- The README's `membership.yaml` table repeats `populi-setup(7)` on purpose:
   a setting changed in one is changed in the other.
 
 ## Behaviour that must not regress
