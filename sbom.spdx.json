@@ -2,10 +2,10 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "populi-0.1.0",
-  "documentNamespace": "https://github.com/obtusenet/populi/spdx/populi-0.1.0",
+  "name": "populi-0.2.0",
+  "documentNamespace": "https://github.com/obtusenet/populi/spdx/populi-0.2.0",
   "creationInfo": {
-    "created": "2026-12-03T18:14:49Z",
+    "created": "2026-12-04T13:29:00Z",
     "creators": [
       "Organization: Obtuse Networking LLC",
       "Tool: scripts/sbom.mjs"
@@ -15,7 +15,7 @@
     {
       "name": "populi",
       "SPDXID": "SPDXRef-populi",
-      "versionInfo": "0.1.0",
+      "versionInfo": "0.2.0",
       "supplier": "Organization: Obtuse Networking LLC",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,

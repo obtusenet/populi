@@ -8,7 +8,7 @@
 # network.  The tests run before the build.
 
 PORTNAME=	populi
-DISTVERSION=	0.1.0
+DISTVERSION=	0.2.0
 CATEGORIES=	www
 MASTER_SITES=	https://github.com/obtusenet/populi/releases/download/v${DISTVERSION}/
 

@@ -9,7 +9,7 @@ COMMENT =	member service for scribe sites
 # scripts/pkg-openbsd.sh does.  The Go dependencies, SQLite's C sources
 # among them, are vendored, so the port builds without network access.
 
-DISTNAME =	populi-0.1.0
+DISTNAME =	populi-0.2.0
 PKGNAME =	${DISTNAME}
 
 CATEGORIES =	www
@@ -25,7 +25,7 @@ PERMIT_PACKAGE =	Yes
 WANTLIB =	c pthread
 
 MODULES =	lang/go
-MODGO_VERSION =	0.1.0
+MODGO_VERSION =	0.2.0
 MODNAME =	github.com/obtusenet/populi
 MODGO_LDFLAGS =	-X ${MODNAME}/internal/version.Version=${MODGO_VERSION}
 
