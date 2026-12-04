@@ -77,7 +77,7 @@ write('content/pages/gold.md', '---\ntitle: Gold\npublished: true\naccess: [basi
 write('sendmail', `#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -f ] && echo "$2" > '${path.join(dir, 'envelope')}'; shift; done\ncat > /dev/null\n`, 0o755)
 write('members.key', 'sk_m\n', 0o600)
 write('editors.key', 'sk_e\n', 0o600)
-const members = await signet('snfmember', { 'ann@example.com': {}, 'bob@example.com': {} })
+const members = await signet('snfmember', { 'ann@example.com': {}, 'bob@example.com': {}, 'dee@example.com': {} })
 const editors = await signet('signetid', { boss: { role: 'publisher', members: 'admin' }, editor: { role: 'editor' } })
 const port = await new Promise((resolve) => { const s = http.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)) }) })
 write('populi.yaml', `listen: 127.0.0.1:${port}
@@ -116,6 +116,8 @@ const api = (cookie, what, body) => fetch(`${origin}/membership/api/${what}`, {
 await api('ann@example.com', 'signup', { name: 'Ann Example', level: 'basic', mail: true })
 await api('bob@example.com', 'signup', { name: 'Bob Leaving', level: 'vip' })
 await api('bob@example.com', 'delete', { confirm: true })
+// Dee chose the paid level and has not paid: she reads as another.
+await api('dee@example.com', 'signup', { name: 'Dee Unpaid', level: 'vip' })
 
 // Gold is published and mailed to Ann; her mail bounces.
 const run = (args, env, input) => new Promise((resolve) => {
@@ -166,8 +168,16 @@ try {
     await page.locator('#members tbody tr').first().waitFor()
     want((await page.locator('#title').innerText()) === 'Members of Harbour Notes', 'the title names the site')
     want((await page.locator('#who').innerText()).includes('boss@editors.test'), 'it names the administrator')
-    want((await page.locator('#members tbody tr').count()) === 2, 'both members are listed')
+    want((await page.locator('#members tbody tr').count()) === 3, 'every member is listed')
     want(await page.locator('#waiting').isVisible(), 'the member who asked to be deleted is shown apart')
+  })
+
+  await step('the level read as', async () => {
+    const dee = page.locator('tr[data-email="dee@example.com"]')
+    want((await dee.locator('select').inputValue()) === 'vip', 'the Level column shows the level chosen')
+    want((await dee.locator('.reads').innerText()) === 'Reads as no level', 'and, under it, the level she reads as when it differs')
+    want((await dee.locator('td.pay').innerText()).trim() === 'Not paid', 'the Payment column says why')
+    want((await page.locator('tr[data-email="ann@example.com"] .reads').count()) === 0, 'nothing more when they are the same')
   })
 
   await step('changing a level', async () => {

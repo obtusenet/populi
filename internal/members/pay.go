@@ -262,7 +262,11 @@ func (s *Service) handlePayDone(w http.ResponseWriter, r *http.Request, site Sit
 }
 
 // refreshBilling reads what the provider says of the member's
-// subscription and keeps it.
+// subscription and keeps it.  A current subscription to a paid level
+// is the member's choice of level as well: paying for a level from
+// the account page chooses it, as signing up for it does, so the
+// panel shows it and, once the subscription ends, the member is
+// offered it again.
 func (s *Service) refreshBilling(ctx context.Context, site Site, m Member) error {
 	prices, err := s.prices(ctx, site)
 	if err != nil {
@@ -272,7 +276,19 @@ func (s *Service) refreshBilling(ctx context.Context, site Site, m Member) error
 	if err != nil {
 		return err
 	}
-	return s.Store.SetBilling(ctx, m.Email, b)
+	if err := s.Store.SetBilling(ctx, m.Email, b); err != nil {
+		return err
+	}
+	l, ok := site.Level(b.Level)
+	if !ok || !l.Paid || m.State != StateActive || m.Level == l.Name ||
+		!billingCurrent(b, s.now(), GraceOf(s.Payment)) {
+		return nil
+	}
+	if err := s.Store.SetLevel(ctx, m.Email, l.Name); err != nil {
+		return err
+	}
+	s.logf("populi: payment: %s chose %s by paying for it (was %s)", m.Email, l.Name, orNone(m.Level))
+	return nil
 }
 
 // handlePortal answers the provider's page where the member changes

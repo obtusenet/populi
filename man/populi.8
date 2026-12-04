@@ -880,6 +880,12 @@ takes the newest event as the cursor and reads every member's
 subscription
 .Pq Cm payment sync .
 A change of the level a member reads as is logged.
+A current subscription to a paid level is the member's choice of level
+as well: paying for a level from the account page chooses it, as
+signing up for it does, and the change is logged; when the
+subscription ends the member reads as the
+.Cm free
+level and is offered that level again.
 A member who asked to be deleted, or was removed, and still has a
 subscription (its cancel failed) has it cancelled at the next read.
 .Pp

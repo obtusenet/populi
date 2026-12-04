@@ -126,7 +126,7 @@ function payCell(m) {
   }
   const chose = data.levels.find((l) => l.name === m.level)
   if (!m.grant && chose && chose.paid && m.reads !== m.level) {
-    line(el('span', { class: 'missing', text: 'Not paid' }), `: reads as ${m.reads ? levelLabel(m.reads) : 'no level'}`)
+    line(el('span', { class: 'missing', text: 'Not paid' }))
   }
   if (m.payment_url) line(el('a', { href: m.payment_url, target: '_blank', rel: 'noopener noreferrer', text: 'At ' + data.payments }))
   return el('td', { class: 'pay' }, kids)
@@ -186,6 +186,17 @@ function renderMail() {
   )
 }
 
+// levelCell is the Level column: the level chosen or given, which the
+// select changes, and, when the member reads as another (a payment
+// lapsed, or a grace after a failed renewal), the level they read as.
+function levelCell(m, shown, select) {
+  const kids = m.state === 'active' ? [select] : [levelLabel(shown)]
+  if (m.state === 'active' && m.reads !== shown) {
+    kids.push(el('div', { class: 'reads', text: `Reads as ${m.reads ? levelLabel(m.reads) : 'no level'}` }))
+  }
+  return el('td', {}, kids)
+}
+
 function row(m) {
   // A paid level the administrator gave is the one shown (and changed).
   const shown = m.grant || m.level
@@ -210,7 +221,7 @@ function row(m) {
   return el('tr', { 'data-email': m.email }, [
     el('td', { text: m.name }),
     el('td', { class: 'address', text: m.email }),
-    el('td', {}, m.state === 'active' ? [level] : [levelLabel(shown)]),
+    levelCell(m, shown, level),
     payCell(m),
     el('td', { text: STATES[m.state] || m.state }),
     el('td', { text: day(m.since) }),

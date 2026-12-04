@@ -6,6 +6,7 @@ package members
 import (
 	"context"
 	"log"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -110,7 +111,9 @@ func TestPollPayments(t *testing.T) {
 	f.mu.Lock()
 	f.fail = 0
 	f.mu.Unlock()
-	if err := s.PollPayments(ctx); err != nil || level("ann@example.com") != "basic" {
+	// Paying chose vip, so the subscription ended leaves her the free
+	// level, which this site has none of: she reads as no level.
+	if err := s.PollPayments(ctx); err != nil || level("ann@example.com") != "" || mustGet(t, s, "ann@example.com").Level != "vip" {
 		t.Errorf("after the failure: %v, level %q", err, level("ann@example.com"))
 	}
 
@@ -269,5 +272,63 @@ func TestPaymentFacts(t *testing.T) {
 	}
 	if res := h.as("editor", "GET", "/membership/admin/api/payments", nil); res.StatusCode != 403 {
 		t.Errorf("api/payments for a non-admin: %d", res.StatusCode)
+	}
+}
+
+// Paying for a level from the account page chooses it, as signing up
+// for it does: the member's level follows a current subscription, and
+// stays when it ends, so they are offered it again.  A member who is
+// leaving is not changed.
+func TestPayingChoosesTheLevel(t *testing.T) {
+	h, f := payHarness(t)
+	ctx := context.Background()
+	s := h.svc
+	var logs []string
+	s.Log = log.New(logWriter(func(l string) { logs = append(logs, l) }), "", 0)
+	h.member("a", "ann@example.com", "basic")
+	s.Store.SetBilling(ctx, "ann@example.com", Billing{Provider: "stripe", Customer: "cus_ann"})
+	vip := f.prices[0]["id"].(string)
+	now, month := time.Now().Unix(), time.Now().AddDate(0, 1, 0).Unix()
+	read := func() Member {
+		t.Helper()
+		if err := s.refreshBilling(ctx, h.site(), mustGet(t, s, "ann@example.com")); err != nil {
+			t.Fatal(err)
+		}
+		return mustGet(t, s, "ann@example.com")
+	}
+
+	// Nothing paid: basic stays.
+	if m := read(); m.Level != "basic" {
+		t.Errorf("no subscription: level %q", m.Level)
+	}
+	// She pays for vip: her level is vip, said in the log.
+	f.subscription("cus_ann", vip, "active", now, month)
+	if m := read(); m.Level != "vip" || h.site().LevelOf(m, time.Now(), GraceOf(s.Payment)) != "vip" {
+		t.Errorf("paying: level %q", m.Level)
+	}
+	if !slices.ContainsFunc(logs, func(l string) bool {
+		return strings.Contains(l, "ann@example.com chose vip by paying for it (was basic)")
+	}) {
+		t.Errorf("not logged: %q", logs)
+	}
+	// It ends: vip stays her choice, and she reads as less.
+	f.mu.Lock()
+	f.subs[len(f.subs)-1]["status"] = "canceled"
+	f.mu.Unlock()
+	if m := read(); m.Level != "vip" || h.site().LevelOf(m, time.Now(), GraceOf(s.Payment)) == "vip" {
+		t.Errorf("ended: level %q, reads %q", m.Level, h.site().LevelOf(m, time.Now(), GraceOf(s.Payment)))
+	}
+	// A member who asked to be deleted is left as they are.
+	h.member("b", "bob@example.com", "basic")
+	s.Store.SetBilling(ctx, "bob@example.com", Billing{Provider: "stripe", Customer: "cus_bob"})
+	f.subscription("cus_bob", vip, "active", now, month)
+	if res := h.req("POST", "/membership/api/delete", "b", map[string]any{"confirm": true}, nil); res.StatusCode != 200 {
+		t.Fatalf("delete: %d", res.StatusCode)
+	}
+	if err := s.refreshBilling(ctx, h.site(), mustGet(t, s, "bob@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	if m := mustGet(t, s, "bob@example.com"); m.Level != "basic" {
+		t.Errorf("leaving: level %q", m.Level)
 	}
 }

@@ -177,6 +177,12 @@ Since populi 0.2.0, with Stripe the one provider so far.
   provider retries); else the site's free level (`membership.yaml`
   `free`); else nothing.  A member who has not paid, or whose
   subscription ended, falls to the free level, never to a paid one.
+- **Paying is choosing.**  A current subscription to a paid level
+  becomes the member's chosen level too, whether they chose it at
+  sign-up or paid for it later from the account page, so the panel
+  shows the level they pay for and, once it ends, the pages offer it
+  again.  The panel shows the level read as beneath it when the two
+  differ.
 - **Read, not received.**  Events are polled from the provider's event
   list with a cursor, as mail events are: a test site behind NAT has no
   address the provider can reach.  Webhooks come later, beside polling,
